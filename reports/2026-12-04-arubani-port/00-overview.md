@@ -158,3 +158,4 @@ speculatively rewritten in a commit about REINVENT4.
 | `01-phase0-smoke-passed.md` | Phase 0, job `500290` — the gate, the five criteria, the first numbers REINVENT4 has ever produced |
 | `02-sizing-pilots.md` | hit/spec/lead measured separately (`500290`–`500292`), the sizing applied to the three production scripts, the lead diversity-filter hazard measured at last, and a bug this found in my own verifier |
 | `03-phase1-hit-sweep-submitted.md` | Phase 1 hit sweep, job `500294` — what was submitted, how it was sized, and the contention number it will produce. **No results in it.** |
+| `04-resource-utilisation.md` | What the sweep jobs actually used (54.5% of reserved CPUs, GPUs at 0%), the two causes, the re-shaped array — and the probe that found **the docking oracle does not reproduce at a fixed seed** |

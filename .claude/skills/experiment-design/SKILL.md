@@ -1,6 +1,6 @@
 ---
 name: experiment-design
-description: Design and launch compute experiments on this SLURM cluster — choosing the partition, sizing walltime/memory/CPUs from measured evidence rather than guesswork, packing several independent GPU processes onto one card to cut queue time, and writing the sbatch script. Use when planning a sweep or benchmark run, writing or reviewing a .slurm file, deciding how many jobs to submit, when a job was queued or killed or OOMed, or when asked how long/how much to request.
+description: Design and launch compute experiments on this SLURM cluster — choosing the partition, sizing walltime/memory/CPUs from measured evidence rather than guesswork, auditing what a finished job actually used against what it reserved, packing several independent GPU processes onto one card to cut queue time, and writing the sbatch script. Use when planning a sweep or benchmark run, writing or reviewing a .slurm file, deciding how many jobs to submit, when a job was queued or killed or OOMed, when asked how long/how much to request, or when resources look under-used, over-reserved or badly utilised.
 ---
 
 # Experiment design on SLURM
@@ -69,9 +69,9 @@ rather than guessing for the whole sweep.
 | Resource | Rule | Why not more |
 |---|---|---|
 | `--time` | `1.5 × measured`, rounded up to a clean unit, floor 30 min | Backfill: SLURM starts a short job early if it fits the gap before a reservation. An inflated walltime disqualifies it from every gap. This is the single biggest lever on queue time. |
-| `--mem` | `1.3 × peak RSS`, rounded up to a whole GB. **Always set it explicitly.** | Memory is allocated, not shared. Over-requesting shrinks how many jobs fit per node — including your own. Omitting it is worse than guessing: `DefMemPerCPU=8192` silently gives you `8 GB × cpus-per-task`, so trimming CPUs for backfill also trims memory and can OOM a job that used to pass. |
-| `--cpus-per-task` | The number of threads/workers the code actually uses | A 32-CPU request waits for a 32-CPU hole. Billing does not punish it — a 1-GPU job is charged 28 CPU-equivalents regardless (`TRESBillingWeights`), so CPUs 1–28 are free — but a bigger hole still starts later, and claiming more than the ~28-per-GPU fair share blocks the node's other 7 cards. |
-| `--gres=gpu:N` | Only as many cards as are concurrently busy | See §4 — usually the answer is 1 plus packing. |
+| `--mem` | `1.3 × peak RSS`, rounded up to a whole GB. **Always set it explicitly.** | Memory is allocated, not shared. Over-requesting shrinks how many jobs fit per node — including your own. Omitting it is worse than guessing: `DefMemPerCPU=4000` on `arubani` silently gives you `4 GB × cpus-per-task`, so trimming CPUs for backfill also trims memory and can OOM a job that used to pass. |
+| `--cpus-per-task` | The number of threads/workers the code actually uses — **measured, per §4**, not read off a `--cpu`-style flag | A 32-CPU request waits for a 32-CPU hole. Billing does not punish it — a 1-GPU job is charged 28 CPU-equivalents regardless (`TRESBillingWeights`), so CPUs 1–28 are free — but a bigger hole still starts later, and under a per-user CPU cap (§4) every core you hold idle is one you cannot run a second job on. |
+| `--gres=gpu:N` | Only as many cards as are concurrently busy | See §5 — usually the answer is 1 plus packing. |
 
 Scale the margin to the uncertainty, and say so in a comment: a well-measured rerun can
 take 1.2×; a first run of something new takes 2× and a note saying why.
@@ -80,7 +80,93 @@ Never request more than the partition's `MaxTime` (15 days here) — the job is 
 outright, not clamped. Note that a badly inflated request stays *under* that ceiling and
 so is accepted silently: nothing in SLURM will flag it for you.
 
-## 4. Pack independent processes onto one GPU
+## 4. Check the reservation against the demand
+
+§3 says `--cpus-per-task` is "the number of threads the code actually uses". Nothing
+tells you that number by itself, and the flag that looks like it does will mislead you.
+This step is how you find it, and it is the step this skill was missing while jobs
+`500290`–`500310` all ran at roughly half their reservation.
+
+**The audit is one line.** `TotalCPU` is CPU-time actually consumed:
+
+```bash
+sacct -j <id> --format=JobID,State,Elapsed,AllocCPUS,TotalCPU,MaxRSS
+```
+
+```
+utilisation = TotalCPU / (Elapsed × AllocCPUS)
+```
+
+Near 1.0, the request was right. Near 0.5, half of it is being held and not used. Run
+this on every finished job, not only the ones that looked slow — a half-idle job finishes
+cleanly and reports nothing wrong. `TotalCPU` appears in no other `sacct` invocation in
+this skill, which is precisely why nobody saw it.
+
+**Worked — array `500310`,** the hit sweep, 9 tasks × 16 CPUs:
+`TotalCPU` 8:59:55 ÷ (`Elapsed` 1:01:57 × 16) = **54.5%**, and all eight finished tasks
+landed within half a point of that. The array held 128 CPUs — the per-user ceiling — and
+used about 70.
+
+### The two causes, each worth checking separately
+
+**1. A `--cpu N` flag is a request, not a thread count.** QuickVina was launched
+`--cpu 2`; `ps` inside the running job showed eight `qvina02` processes each at 85–97% of
+**one** core. The reason was structural — `--exhaustiveness 1` is a single Monte-Carlo
+run, and there is no second piece of work to give a second thread — so the reservation
+was exactly 2× the demand, on every hit job ever run here. Check it directly, while a job
+is running:
+
+```bash
+pid=$(pgrep -u $USER -f <process-name> | head -1)
+grep Cpus_allowed_list /proc/$pid/status      # what the cgroup actually bound you to
+ps -u $USER -o pid,pcpu,rss,comm --sort=-pcpu | head
+ps -u $USER -o pcpu= | awk '{s+=$1} END {print s "% used of " 100*ENVIRON["SLURM_CPUS_PER_TASK"] "% held"}'
+```
+
+**2. A launcher recomputing a concurrency the library already knows.** `sweep_array.slurm`
+exported `MAX_CONCURRENT_DOCKING=$(( CPUS / NUM_CPU_DOCK ))` — 1.0× cores. The oracle's
+own default (`benchmark/docking_oracle/docking.py:_default_max_concurrent`) is **1.5×**,
+with a docstring recording that 1.5× beat 1.0× by 23% in a measurement someone already
+did. The export silently replaced a measured default with a worse guess. **Before
+exporting a tuning variable, read what the library does when it is unset** — the repo may
+already know more than the launcher does.
+
+### Shrink to the demand, or fill the reservation — not both
+
+Two different fixes, and they are mutually exclusive:
+
+- **Shrink** — ask for 8 CPUs instead of 16. Better backfill position, politer to the
+  node, and twice as many concurrent tasks under a per-user cap.
+- **Fill** — raise the concurrency until demand meets the 16 you already hold.
+
+Doing both oversubscribes and slows every unit of work down. Which one is right is
+decided by what is actually scarce.
+
+### When the scarce resource is not the card
+
+§5 treats the GPU as the thing to conserve. Confirm that it still is. On `arubani`, for
+this benchmark, it is not:
+
+- QOS `normal` caps **`cpu=128` per user** across all running jobs — see
+  `reports/MACHINES.md`. Nothing in `sinfo` shows it.
+- The hit sweep's GPU trace: **109 of 118 samples at 0%** utilisation, peak 11%, 4.5 GB
+  of 40 GB.
+- Seven of eight A100s sat idle while the ninth array task was `PENDING` on the CPU cap.
+
+So aggregate throughput is `128 CPUs × utilisation`, and nothing else. **How the 128 are
+carved into jobs does not change the total** — the utilisation fraction is the only lever
+there is. Under a per-user CPU cap that settles the choice above: **shrink, do not fill.**
+Filling 16 cores you already hold wins nothing when you hold 128 either way, whereas
+freeing 8 of them doubles the number of tasks you can run at once.
+
+And GPU packing (§5) stops being a throughput measure and becomes a courtesy one: a job
+holding a card at 0% blocks a neighbour who needs the SMs. Still worth doing — for a
+different reason, and with less urgency than §5's framing implies.
+
+Record both the cap and the utilisation in the run's report. Neither is visible in
+`sinfo`, and both present to the next person as "the scheduler is being unfair".
+
+## 5. Pack independent processes onto one GPU
 
 This is the biggest throughput win available and the most under-used.
 
@@ -173,7 +259,7 @@ Then:
 pack — independent scheduling, independent failure, but N holes to wait for. Prefer
 packing when the processes fit; prefer an array when they each need a whole card.
 
-## 5. Write the script
+## 6. Write the script
 
 Every `.slurm` file in this repo carries, in this order:
 
@@ -210,7 +296,7 @@ Requirements:
   consumed, expected files present) and exiting non-zero when it fails. A job that
   produced nothing must not exit 0.
 
-## 6. After it runs
+## 7. After it runs
 
 ```bash
 sacct -j <id> --format=JobID,JobName%20,State,Elapsed,Timelimit,AllocCPUS,ReqMem,MaxRSS,MaxVMSize
@@ -223,6 +309,12 @@ sized from evidence, and record them in the run's report (see the `reporting` sk
 
 - [ ] Partition is one of the four, set in `#SBATCH`, not on the command line
 - [ ] Walltime, memory and CPUs each traceable to a measurement or a stated pilot
+- [ ] `TotalCPU / (Elapsed × AllocCPUS)` checked on the pilot — a half-idle job completes
+      cleanly and reports nothing wrong (§4)
+- [ ] No `--cpu`-style flag trusted as a thread count without `ps` confirming it (§4)
+- [ ] No tuning variable exported before reading what the library does when it is unset (§4)
+- [ ] Concurrency limit identified as `min(cap / per-task, cards)` — not assumed to be the
+      one that is easiest to see (§4)
 - [ ] Independent GPU processes packed, or a reason written down for why not
 - [ ] Packed jobs collect every child's exit code
 - [ ] Log directory created; all large output under `/mnt/weka/$USER`

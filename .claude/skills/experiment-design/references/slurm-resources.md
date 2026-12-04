@@ -129,8 +129,9 @@ sacct -j 360856 --format=JobID,MaxRSS,MaxVMSize     # 360856.batch  21788596K
 a censored lower bound, not a runtime; only `COMPLETED` rows can size a future request.
 
 ```bash
-# After a job: what it actually used
-sacct -j <id> --format=JobID,JobName%20,State,Elapsed,Timelimit,AllocCPUS,ReqMem,MaxRSS,MaxVMSize
+# After a job: what it actually used. TotalCPU is not optional -- without it a job that
+# held twice the CPUs it needed looks indistinguishable from a well-sized one.
+sacct -j <id> --format=JobID,JobName%20,State,Elapsed,Timelimit,AllocCPUS,TotalCPU,ReqMem,MaxRSS,MaxVMSize
 
 # During a job: GPU memory and utilisation, for packing decisions
 srun --jobid=<id> --pty nvidia-smi \
@@ -141,6 +142,43 @@ srun --jobid=<id> --pty nvidia-smi \
 squeue -p a100 -o "%.10i %.9P %.20j %.8T %.10M %.10l %.6D %R" | head -30
 sinfo -p a100 -o "%20P %.6a %.10l %.6D %.6t %N"
 ```
+
+## CPU utilisation — the number this reference was missing
+
+```
+utilisation = TotalCPU / (Elapsed × AllocCPUS)
+```
+
+Measured on this benchmark's REINVENT4 jobs:
+
+| Job | CPUs | `NUM_CPU_DOCK` | slots | workers | `TotalCPU` / (Elapsed × CPUs) | s/oracle call |
+|---|---|---|---|---|---|---|
+| `500310_3` … `_10` (hit sweep array, parp1) | 16 | 2 | 8 | 3 | **54.5%**, spread < 1 pt across 8 tasks | 0.392–0.494 |
+| `500294` (hit sweep, one allocation) | 32 | 2 | 16 | 4 | — (cancelled) | 0.185 |
+
+**Where the missing 45% went.** `ps` inside a running task: eight `qvina02` processes,
+each at 85–97% of **one** core, launched `--cpu 2`. A hit target docks at
+`exhaustiveness 1` — one Monte-Carlo run, nothing for a second thread to do — so the
+second core per dock was reserved and never used. The launcher compounded it by
+exporting `MAX_CONCURRENT_DOCKING=$((CPUS / NUM_CPU_DOCK))`, which is 1.0× cores and
+replaces the oracle's own measured 1.5× default (`docking.py:_default_max_concurrent`).
+
+**Scaling is linear in CPUs, not in jobs.** `500294` managed 0.169 calls/s per CPU on 32
+CPUs; the array managed 0.145 on 16 × 8 = 128. Carving the same cores into more jobs did
+not create throughput — it bought 3.6× wall-clock because it used 4× the cores.
+
+## The per-user cap that makes CPU the scarce resource
+
+QOS `normal`: **`cpu=128, mem=500G` per user**, across all running jobs
+(`sacctmgr show qos normal`). Invisible in `sinfo`; presents as a `PENDING` job beside
+idle CPUs. It bounds every array at **`128 / --cpus-per-task`** concurrent tasks.
+
+Against that cap, the GPU is not scarce here. Job `500294`'s trace: **109 of 118 samples
+at 0%** GPU utilisation, peak 11%, 4.5 GB of 40 GB, while seven of eight A100s sat idle
+and a task queued on CPUs. So aggregate throughput is `128 × utilisation` and the
+utilisation fraction is the only lever — which means **shrink the reservation to the
+measured demand rather than filling it**, and read the GPU packing arithmetic below as a
+courtesy to neighbours rather than as a throughput measure.
 
 ## GPU packing arithmetic
 
