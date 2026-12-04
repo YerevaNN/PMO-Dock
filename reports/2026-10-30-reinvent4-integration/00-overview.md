@@ -100,6 +100,7 @@ What it does add, in order of strength:
 | `05-phase0-smoke.md` | The smoke run: what it proves, how it is wired, and its run log |
 | `07-git-integration.md` | 2026-11-08: remote `main` under the OpenBabel commit; REINVENT4 experiments on branch `reinvent4` |
 | `08-branch-state-2026-12-04.md` | Branch hygiene re-check: where the code lives now, the remaining risk, and the merge recommendation |
+| `10-hyperparameter-reference.md` | Every RL hyperparameter: role in the algorithm, applicability here, and why inception and the diversity filter work against each other |
 | `09-generator-modes-and-tuning.md` | Which of the four generator modes fits hit/lead/spec and why; priors on disk; what to sweep, what to freeze, what is budget-coupled; what `BEST_HPARAMS.md` pins vs. leaves open |
 
 ## Open items
