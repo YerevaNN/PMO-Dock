@@ -211,6 +211,18 @@ collision is ruled out as the cause.
 
 This needs its own investigation and is **not** addressed by anything in this report.
 
+**Followed up 2026-12-05 in `reports/2026-12-05-oracle-determinism/`.** The hypothesis
+was right: `gen_3d` is the only unseeded stage, and qvina02 at a fixed seed and a fixed
+`.mol` is exactly reproducible (0/16 moved, both targets, jobs `500350` and `500353`).
+Open Babel cannot be seeded by any route; a seeded RDKit ETKDGv3 backend makes the oracle
+reproduce end to end (0/16, job `500354`) and is 5-13% *faster*. It is implemented behind
+`DOCKING_GEN3D_BACKEND` and **off by default**: the decision taken on 2026-12-05 was to
+keep `obabel`, so comparability with every existing number is preserved and the oracle
+**remains non-reproducible at a fixed seed in normal use** — now as documented behaviour
+rather than an open bug. The rdkit path is opt-in, and with `05-oracle-saturation.md`
+putting the throughput ceiling at ~16 calls/s regardless of job shape, its 5-13% is the
+only measured throughput lever on this oracle — currently untaken.
+
 ---
 
 ## 5. Noticed in passing, not acted on

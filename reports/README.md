@@ -90,6 +90,7 @@ outside the scheduler. Submission scripts live beside the code they run, e.g.
 | `2026-11-07-claude-agent-system/` | Skills and agents under `.claude/` for reporting, SLURM design, testing, refactoring | done |
 | `2026-11-05-reinvent4-seminar/` | Reading plan + per-paper notes for a seminar on REINVENT4 | in-progress |
 | `2026-12-04-arubani-port/` | Porting the REINVENT4 work to the `arubani` machine | in-progress |
+| `2026-12-05-oracle-determinism/` | Why the docking oracle does not reproduce at a fixed seed; the seeded backend, kept opt-in | done |
 
 That directory's `06-reinvent-lineage-bibliography.md` is the reading list for the whole
 REINVENT line (v1-v4, every prior, every RL variant), with DOIs.
