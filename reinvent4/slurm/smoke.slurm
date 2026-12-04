@@ -81,6 +81,15 @@ echo
 
 # --- run REINVENT4 ----------------------------------------------------------------------
 export DOCKING_VINA_URL="$ORACLE_URL"
+
+# Peak GPU memory is a Phase 0 deliverable and cannot be recovered after the fact --
+# sacct does not record it and the process is gone. Sample it while the run is alive.
+GPUMEM_LOG="$ORACLE_LOG_DIR/${SLURM_JOB_ID:-local}.gpumem.csv"
+( nvidia-smi --query-gpu=index,memory.used,memory.total,utilization.gpu \
+      --format=csv,noheader -l 15 > "$GPUMEM_LOG" 2>&1 ) &
+GPUMEM_PID=$!
+trap 'kill "$ORACLE_PID" "$GPUMEM_PID" 2>/dev/null || true' EXIT
+
 START=$(date +%s)
 # Deliberately not under `set -e`: a non-zero exit is itself a smoke-test result, and the
 # history.csv diagnostics below are most interesting exactly when the run did not finish.
@@ -99,23 +108,40 @@ set -e
 ELAPSED=$(( $(date +%s) - START ))
 echo "runner exit=$RC  wall=${ELAPSED}s"
 
-# --- verify the budget invariant --------------------------------------------------------
+# --- verify every Phase 0 gate criterion -------------------------------------------------
+# Not just the row count: 04-experiment-plan.md also requires that the column set works
+# with benchmark/metrics/task_metrics.py unmodified and that the checkpoint and summary
+# CSV were written. verify_phase0.py runs all of them and explains each verdict.
 HIST=$(find "$OUT_DIR/reinvent4" -name history.csv -printf '%T@ %p\n' 2>/dev/null \
          | sort -n | tail -1 | cut -d' ' -f2-)
 if [[ -z "$HIST" ]]; then
   echo "FAIL: no history.csv written under $OUT_DIR/reinvent4"; exit 1
 fi
-ROWS=$(( $(wc -l < "$HIST") - 1 ))
+RUN_DIR="$(dirname "$HIST")"
 echo "history: $HIST"
 echo "header:  $(head -1 "$HIST")"
-echo "rows:    $ROWS   (expected $BUDGET)"
-echo "distinct canonical smiles: $(tail -n +2 "$HIST" | cut -d, -f2 | sort -u | wc -l)"
-ls -la "$(dirname "$HIST")"
+ls -la "$RUN_DIR"
+echo
 
-if [[ "$ROWS" -ne "$BUDGET" ]]; then
-  echo "FAIL: budget invariant violated ($ROWS != $BUDGET)"; exit 1
+set +e
+"$REINVENT_PY" reinvent4/tools/verify_phase0.py \
+  --run-dir "$RUN_DIR" --budget "$BUDGET" --target "$TARGET" --runner-rc "$RC"
+VERIFY_RC=$?
+set -e
+
+echo
+echo "=== sizing numbers (the only reason Phase 0 exists for Phase 1) ==="
+echo "walltime: ${ELAPSED}s for budget $BUDGET on $TARGET"
+kill "$GPUMEM_PID" 2>/dev/null || true
+if [[ -s "$GPUMEM_LOG" ]]; then
+  echo "peak GPU memory (MiB, max over samples of the busiest card):"
+  awk -F', ' '{gsub(/ MiB/,"",$2); if ($2+0 > m) m = $2+0} END {print "  " m " MiB"}' "$GPUMEM_LOG"
+  echo "  full trace: $GPUMEM_LOG"
+else
+  echo "peak GPU memory: NOT RECORDED (nvidia-smi produced nothing; $GPUMEM_LOG)"
 fi
-if [[ "$RC" -ne 0 ]]; then
-  echo "FAIL: runner exited $RC"; exit "$RC"
+if [[ -n "${SLURM_JOB_ID:-}" ]]; then
+  echo "record peak RSS with: sacct -j $SLURM_JOB_ID --format=JobID,State,Elapsed,MaxRSS,MaxVMSize"
 fi
-echo "PASS: budget invariant holds end to end, runner exited 0."
+
+exit "$VERIFY_RC"
