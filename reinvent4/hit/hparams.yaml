@@ -12,7 +12,23 @@
 #   batch_size -- the key knob under a tight budget: a smaller batch buys more gradient
 #                 steps per oracle call, which is exactly what REINVENT4 lacks relative
 #                 to saturn's augmentation rounds.
-#   diversity_filter -- Murcko bucketing vs. fingerprint-similarity bucketing.
+#   diversity_filter.bucket_size -- whether the scaffold filter fires AT ALL, not which
+#                 filter fires. 25 is upstream's example value and fills early; 3000 is
+#                 the oracle budget, so the bucket can never fill and the filter degrades
+#                 to its global SMILES memory (a repeated canonical SMILES still scores
+#                 zero -- diversity_filter.py:88). This replaced a
+#                 `type: [IdenticalMurckoScaffold, ScaffoldSimilarity]` axis, which could
+#                 rank two ways of HAVING a filter but never test whether having one
+#                 helps. The paper's own SI (Fig. S1a, 4 arms x 5 runs) measures the DF
+#                 costing roughly half of inception's gain in binding free energy, with
+#                 no diversity benefit it chooses to plot -- and PMO-Dock scores hit rate
+#                 and top-k margin, neither of which rewards scaffold diversity. See
+#                 reports/2026-10-30-reinvent4-integration/10-hyperparameter-reference.md
+#                 section 4.
+#
+#   NOTE: type and bucket_size must not BOTH be axes. At bucket_size 3000 the bucket
+#   never fills, so IdenticalMurckoScaffold and ScaffoldSimilarity behave identically and
+#   half the grid would be duplicate runs. test_hparam_grids.py pins this.
 #
 # Deliberately absent:
 #   temperature     -- inert for the Reinvent RNN. setup_sampler.py gates it on
@@ -29,4 +45,4 @@ parameters:
   batch_size: [32, 64]
 
 diversity_filter:
-  type: ["IdenticalMurckoScaffold", "ScaffoldSimilarity"]
+  bucket_size: [25, 3000]

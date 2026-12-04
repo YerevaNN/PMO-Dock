@@ -62,6 +62,39 @@ def test_no_grid_sweeps_sample_strategy(grid, config):
     assert "sample_strategy" not in spec.get("parameters", {}), grid
 
 
+@pytest.mark.parametrize("grid,config", GRIDS)
+def test_filter_type_is_not_an_axis_beside_a_non_filling_bucket(grid, config):
+    """`diversity_filter.type` and `bucket_size` must not both be grid axes.
+
+    The filter types differ only in how a scaffold is computed before it is bucketed
+    (`diversity_filter.py:score_scaffolds`). At a `bucket_size` equal to the oracle
+    budget the bucket can never fill, so no scaffold is ever zeroed and
+    IdenticalMurckoScaffold and ScaffoldSimilarity produce byte-identical runs. A full
+    product of the two axes would therefore spend half the sweep re-running the same
+    configuration under two names -- and on spec that half costs 14.7x what it costs on
+    hit (job 500291).
+
+    The hit/spec grids deliberately sweep `bucket_size` *instead of* `type`: whether to
+    have a filter at all is the question the paper's SI (Fig. S1) puts on the table, and
+    the one the old `type` axis could not ask.
+    """
+    import yaml
+
+    with open(os.path.join(REINVENT4_DIR, grid), "r", encoding="utf-8") as fh:
+        axes = yaml.safe_load(fh).get("diversity_filter", {}) or {}
+
+    budget = load_config(config)["stage"][0]["scoring"]["component"][0]["PMODock"]["endpoint"][0][
+        "params"
+    ]["budget"]
+    non_filling = [b for b in axes.get("bucket_size", []) if b >= budget]
+
+    if non_filling and "type" in axes:
+        raise AssertionError(
+            f"{grid}: sweeps diversity_filter.type alongside bucket_size {non_filling}, "
+            f"which cannot fill inside the {budget} budget; the type arms are duplicates"
+        )
+
+
 @pytest.mark.parametrize("name", ["lead_m2m.json", "lead_libinvent.json"])
 def test_lead_diversity_filter_cannot_silently_throttle(name):
     """A lead config's DF bucket must not be fillable inside the lead budget by default.
