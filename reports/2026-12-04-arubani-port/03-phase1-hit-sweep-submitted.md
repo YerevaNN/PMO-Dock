@@ -2,10 +2,11 @@
 
 **Machine:** `arubani` (see `../MACHINES.md`). 2026-12-04.
 
-**Status: RUNNING, nothing verified.** This file records what was submitted and why it
-was sized the way it was. It carries **no results** — there are none yet. When the job
-finishes, the numbers go in a separate file; "ran but not checked" and "verified on job
-500294" are different claims and this is not even the first of them.
+**Status: RUNNING.** This file records what was submitted, why it was sized the way it
+was, and **one measurement taken off the job while it runs** — the 4-worker contention
+factor, at `Elapsed=01:04:25`. The sweep's own results are **not** here: no configuration
+has been compared with any other and none will be until the job finishes. "Ran but not
+checked" and "verified on job 500294" are different claims and neither is being made.
 
 ## What is running
 
@@ -71,6 +72,62 @@ is sampled at 60 s intervals into
 `$SCRATCH_ROOT/results/slurm_logs/reinvent4_hit_sweep/500294.gpumem.csv` for the same
 reason — whether several runs can be packed onto one card is the other open sizing
 question.
+
+## Measured at 1 h into the run: the contention factor, at last
+
+Taken from job `500294` itself at `Elapsed=01:04:25`, by counting data rows across every
+`history.csv` under the run tree. **This is a measurement of the running job, not a
+finished result** — the sweep's own numbers are still to come.
+
+| Quantity | Value |
+|---|---|
+| Oracle calls completed | **20,798** in ~3845 s of runner time |
+| Aggregate throughput | **5.41 calls/s = 0.185 s/call** |
+| Single-worker baseline (job `500290`) | 2.86 calls/s = 0.350 s/call |
+| **Speed-up from `--max_workers 4`** | **1.89×, not 4×** |
+| Projected total walltime | 108,000 / 5.41 = **~5.5 h** (16 h requested) |
+
+So the truth is between the two bounds `02-sizing-pilots.md` was forced to quote, and
+nearer the pessimistic one. Two things follow:
+
+1. **`hit.slurm` can be re-sized.** 50 runs × 3000 calls at 0.185 s/call = **7.7 h**
+   against the 20 h requested. `spec.slurm`: 15 × 3000 × (0.185 × 14.7) = **11.3 h**
+   against 3.5 days. Not changed yet — these should be confirmed against `500294`'s final
+   aggregate rather than its first hour, since the four workers are only all busy while
+   there are at least four runs left to do.
+2. **More workers in one allocation will not help.** 4 workers buying 1.89× says the
+   16-slot oracle is saturated and CPU-bound. A fifth worker queues behind the same 16
+   docking slots. The way to go faster is **more allocations**, each with its own oracle
+   and its own CPUs — which is what `sweep_array.slurm` is for.
+
+## `sweep_array.slurm` — the parallel form
+
+Added 2026-12-04, not yet run. One array task per grid combination:
+
+```bash
+sbatch --array=0-11 --time=3:00:00 reinvent4/slurm/sweep_array.slurm hit
+sbatch --array=0-11 reinvent4/slurm/sweep_array.slurm spec
+```
+
+Each task takes `--search_range <i> <i+1>`, runs that one combination × 3 seeds with its
+own oracle on its own port, 16 CPUs (8 docking slots) and one GPU. Twelve small tasks
+backfill into whatever the node has free and queue the rest; nothing overrides the
+scheduler.
+
+**The hazard it had to avoid.** `benchmark/experiment_utils.py:_next_exp_dir` picks `exp-N`
+by testing which directories do not exist and leaves creation to the runner, so two tasks
+starting together would both choose `exp-0` and write different configurations into the
+same seed directories. Each array task therefore gets its own `OUT_DIR` subtree under
+`$SCRATCH_ROOT/results/sweeps/<task>-<arrayjobid>/shard-<i>/`. This is safe because every
+run already writes its fully expanded `config.json` beside its `history.csv`
+(`reinvent_hit_runner.py:148`) — a run is self-describing and the `exp-N` number carries
+no meaning that analysis depends on.
+
+**Node capacity at the time of writing** (`sinfo`, 2026-12-04): 256 CPUs with 132
+allocated — 100 of them a 3-day `gaussian_job` from another user, 32 ours — and **a
+second 100-CPU `gaussian_job` PENDING**. Seven of eight A100s idle. So the GPUs are free
+and the CPUs are contended, which is the opposite of what one would assume on a DGX, and
+it is the reason the array sizes tasks at 16 CPUs rather than 32.
 
 ## Noted, not acted on
 
