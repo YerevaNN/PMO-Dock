@@ -140,10 +140,19 @@ it is the reason the array sizes tasks at 16 CPUs rather than 32.
 
 ## Noted, not acted on
 
-- The output path contains a directory literally named `-hparam`
+- ~~The output path contains a directory literally named `-hparam`
   (`exp-0/-hparam/parp1/`), because `get_log_dir` appends the suffix to an empty
   `model_name` (`benchmark/experiment_utils.py:51`). Cosmetic, shared by every runner in
-  the repo, consistent, and not worth a change mid-sweep.
+  the repo, consistent, and not worth a change mid-sweep.~~
+  **Fixed 2026-12-05 on the user's instruction.** The suffix now belongs to the date, as
+  it always has in `get_job_dir` directly below it:
+  `.../hit/2026-12-04-hparam/exp-0/parp1/seed-0/`. One behavioural consequence beyond the
+  cosmetics: sweeps and ordinary runs on the same day no longer share an `exp-N` counter,
+  so each starts at `exp-0` — which is the right reading, since a sweep's `exp-3` is a
+  grid combination and an ordinary run's `exp-3` is the fourth run of the day.
+  `benchmark/tests/test_log_layout.py` pins the shape; nothing had tested it before.
+  **The paths quoted elsewhere in this file are the old layout and are left as written**,
+  because they record where job `500294` actually put its files.
 - `Component reinvent_plugins.components.comp_chemprop could not be imported` appears in
   the log. Upstream optional component, chemprop is not installed, nothing we use. Same
   line was present in job `500290`.

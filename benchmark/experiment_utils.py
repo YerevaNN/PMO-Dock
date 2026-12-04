@@ -35,7 +35,21 @@ def get_log_dir(
     Standard log layout used across runners.
 
     Logs under:
-      ${OUT_DIR}/<method>/<task_type>/<YYYY-MM-DD>/<exp-N>/<model_name><suffix>
+      ${OUT_DIR}/<method>/<task_type>/<YYYY-MM-DD><suffix>/<exp-N>[/<model_name>]
+
+    So a hyperparameter sweep writes ``.../hit/2026-12-04-hparam/exp-0/parp1/seed-0/``.
+
+    ``suffix`` marks the *run mode* and so belongs to the date, matching ``get_job_dir``
+    just below, which has always written ``<YYYY-MM-DD>-{hparam}``. It used to sit after
+    the experiment number instead, where -- because every caller leaves ``model_name``
+    empty by the remap below -- it produced a directory named literally ``-hparam``:
+      ``.../hit/2026-12-04/exp-0/-hparam/parp1/seed-0/``
+
+    One consequence worth knowing: ``exp-N`` numbering is per *date directory*, so sweeps
+    and ordinary runs on the same day no longer share a counter and each starts at
+    ``exp-0``. That is the intended reading -- a sweep's ``exp-3`` is a grid combination,
+    an ordinary run's ``exp-3`` is the fourth run of the day, and they were never the
+    same kind of thing.
 
     ``OUT_DIR`` defaults to ``$PROJECT_ROOT/results`` when set in the environment.
 
@@ -46,10 +60,10 @@ def get_log_dir(
         model_name = ""
     out_dir = os.environ.get("OUT_DIR", ".")
     date_str = time.strftime("%Y-%m-%d")
-    base = os.path.join(out_dir, str(method), str(task_type), date_str)
+    base = os.path.join(out_dir, str(method), str(task_type), f"{date_str}{suffix}")
     exp_dir = _next_exp_dir(base, prefix=exp_name)
-    tail = f"{model_name}{suffix}".strip()
-    return os.path.join(exp_dir, tail) if tail else exp_dir
+    model_name = str(model_name).strip()
+    return os.path.join(exp_dir, model_name) if model_name else exp_dir
 
 
 def get_job_dir(is_hparam_search: bool, cat: str = "jobs") -> str:
