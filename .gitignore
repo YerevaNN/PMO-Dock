@@ -71,9 +71,7 @@ reinvent4/priors/
 !genetic_chemllama/slurm/*.slurm
 !benchmark/slurm/*.slurm
 
-# Experiment reports: working notes, run logs and analyses. See reports/README.md for
-# the layout. Kept out of git so the repo stays code-only.
-reports/
-
-.claude/
-CLAUDE.md
+# reports/, .claude/ and CLAUDE.md are tracked as of 2026-12-04. They were previously
+# ignored to keep the repo code-only; they are in git now because they are needed to
+# continue experiments on a second machine, and because the lab notebook is only useful
+# where the code is. See reports/MACHINES.md for what is machine-specific in them.

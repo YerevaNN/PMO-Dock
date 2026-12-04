@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theory — Decoding &amp; Policy</title>
+<style>
+:root{
+  --bg:#fbfaf8; --fg:#1a1915; --muted:#6b6862; --rule:#e3dfd8;
+  --card:#ffffff; --accent:#8a4b2a; --accent-soft:#f3e9e2; --warn:#9c3a2e; --warn-soft:#f7e7e4;
+  --good:#2f6b4f; --good-soft:#e6f0ea;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#15161a; --fg:#e8e6e1; --muted:#9a968e; --rule:#2c2e34;
+    --card:#1c1e23; --accent:#d99a6c; --accent-soft:#2a2320; --warn:#e08a7a; --warn-soft:#2e2220;
+    --good:#7fb89a; --good-soft:#1e2824;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15161a; --fg:#e8e6e1; --muted:#9a968e; --rule:#2c2e34;
+  --card:#1c1e23; --accent:#d99a6c; --accent-soft:#2a2320; --warn:#e08a7a; --warn-soft:#2e2220;
+  --good:#7fb89a; --good-soft:#1e2824;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:16px/1.65 ui-serif,Georgia,'Iowan Old Style',serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:860px;margin:0 auto;padding:48px 16px 110px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 .3em;letter-spacing:-.01em}
+h2{font-size:1.22rem;margin:2.6em 0 .5em;padding-bottom:.3em;border-bottom:1px solid var(--rule)}
+h2 .n{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-right:.6em}
+h3{font-size:1.02rem;margin:1.7em 0 .35em}
+.sub{color:var(--muted);font-size:1rem;margin:0 0 2em}
+p{margin:0 0 1em}
+code{font-family:var(--mono);font-size:.87em;background:var(--accent-soft);padding:.1em .35em;border-radius:3px}
+pre{font-family:var(--mono);font-size:.82rem;line-height:1.5;background:var(--card);
+  border:1px solid var(--rule);border-radius:6px;padding:.9em 1.1em;overflow-x:auto;margin:1.1em 0}
+pre code{background:none;padding:0;font-size:inherit}
+.eq{font-family:var(--mono);font-size:.93rem;text-align:center;margin:1.2em 0;
+  padding:.85em;background:var(--card);border:1px solid var(--rule);border-radius:6px;overflow-x:auto}
+.lede{border-left:3px solid var(--accent);padding:.1em 0 .1em 1.1em;margin:0 0 2em}
+table{width:100%;border-collapse:collapse;margin:1.2em 0;font-size:.89rem;
+  font-family:system-ui,-apple-system,sans-serif}
+th,td{text-align:left;padding:.55em .7em;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.say,.trap,.found{border-radius:6px;padding:.8em 1em;margin:1.1em 0;font-size:.94rem}
+.say{background:var(--accent-soft)}
+.trap{background:var(--warn-soft);border-left:3px solid var(--warn)}
+.found{background:var(--good-soft);border-left:3px solid var(--good)}
+.say b,.trap b,.found b{display:block;font-family:system-ui,sans-serif;font-size:.72rem;
+  letter-spacing:.07em;text-transform:uppercase;margin-bottom:.3em}
+.say b{color:var(--accent)} .trap b{color:var(--warn)} .found b{color:var(--good)}
+.src{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+ul{margin:0 0 1em;padding-left:1.3em} li{margin:.35em 0}
+footer{margin-top:3.5em;padding-top:1.1em;border-top:1px solid var(--rule);
+  color:var(--muted);font-size:.85rem;font-family:system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Theory — decoding and policy</h1>
+<p class="sub">Teacher forcing, sampling strategies, and whether any of this is really reinforcement learning. Checked against the v4.5.11 source, not reconstructed from the paper.</p>
+
+<p class="lede">
+Everything in this section follows from one fact: a SMILES generator is an autoregressive
+language model, so <code>P(T) = Π P(tᵢ | t&lt;ᵢ)</code>. Every term you asked about is either a way
+of <em>evaluating</em> that product on a sequence you already have, or a way of <em>walking</em>
+it to produce a new one. Keep those two jobs separate and the whole section is simple.
+</p>
+
+<h2><span class="n">1</span> Teacher forcing</h2>
+
+<p>When training an autoregressive model on a known sequence, you have a choice about what to
+condition each prediction on: the <strong>ground-truth</strong> prefix, or the model's
+<strong>own</strong> previous outputs. Teacher forcing is the first. It lets you compute every
+position in one parallel pass, and it keeps training stable.</p>
+
+<p>In REINVENT this is literally two adjacent methods on the same class:</p>
+
+<pre><code># models/reinvent/models/model.py — teacher forced
+logits, _ = self.network(sequences[:, :-1])   # all steps done at once
+log_probs = logits.log_softmax(dim=2)
+return self._nll_loss(log_probs.transpose(1, 2), sequences[:, 1:]).sum(dim=1)</code></pre>
+
+<pre><code># models/reinvent/models/model.py — free running
+for _ in range(self.max_sequence_length - 1):
+    logits, hidden_state = self.network(input_vector.unsqueeze(1), hidden_state)
+    probabilities = logits.squeeze(1).softmax(dim=1)
+    input_vector = torch.multinomial(probabilities, num_samples=1).view(-1)  # fed back in</code></pre>
+
+<p>The first shifts the sequence by one and scores all positions simultaneously. The second
+loops, feeding the model's own sampled token back as the next input.</p>
+
+<p><strong>The classic problem</strong> teacher forcing creates is <em>exposure bias</em>: the model
+only ever sees correct prefixes during training, but at generation time it sees its own, possibly
+wrong, prefixes — so errors compound. For SMILES this shows up as invalid strings (unclosed rings,
+bad valences), which RDKit then filters out.</p>
+
+<div class="found"><b>The point worth making on stage</b>
+In REINVENT's RL loop, teacher forcing is <strong>not a training technique at all</strong> — it is
+the likelihood evaluator. The agent generates a batch free-running, and then both networks re-score
+those finished sequences teacher-forced in one parallel pass, because that is the cheap way to get
+<code>log P(T)</code>. In <code>runmodes/RL/learning.py</code> you can see the prior doing exactly
+that to sequences it did not generate:
+<code>prior_nlls = self.prior.likelihood_smiles(self.sampled).likelihood</code>.
+Generation is free-running; scoring is teacher-forced. Same network, two modes, one step.</div>
+
+<h2><span class="n">2</span> Decoding strategies</h2>
+
+<p>Four ways to walk the autoregressive product. REINVENT exposes two.</p>
+
+<table>
+<thead><tr><th>Strategy</th><th>What it does</th><th>Determinism</th><th>In REINVENT</th></tr></thead>
+<tbody>
+<tr><td><strong>Multinomial</strong></td><td>Draw the next token randomly from the softmax distribution</td><td>stochastic</td><td><strong>default everywhere</strong>; the only option for the RNN</td></tr>
+<tr><td><strong>Greedy</strong></td><td>Always take the argmax token</td><td>deterministic</td><td>not exposed — it is beam search with beam 1</td></tr>
+<tr><td><strong>Beam search</strong></td><td>Keep the B best partial sequences by cumulative log-prob, expand, re-prune</td><td>deterministic</td><td><code>sample_strategy = "beamsearch"</code>, <strong>transformers only</strong></td></tr>
+<tr><td><strong>Temperature</strong></td><td>Divide logits by τ before softmax — a modifier, not a strategy</td><td>—</td><td><code>temperature</code>, default 1.0</td></tr>
+</tbody>
+</table>
+
+<h3>Multinomial sampling</h3>
+<p>At each step the softmax gives a distribution over the vocabulary; you draw from it. This is
+what makes two runs from the same model give different molecules, and it is the only reason the
+de novo generator can explore at all.</p>
+
+<h3>Beam search</h3>
+<p>Maintains B candidate prefixes, scores all one-token extensions, keeps the best B, repeats.
+It approximates "the B most probable complete sequences". Two standard caveats worth knowing:
+longer sequences accumulate more negative log-prob so beam search is length-biased without
+normalisation, and the B results tend to share prefixes, so they are near-duplicates rather than
+a diverse set.</p>
+
+<p>In REINVENT it is only available for the transformer generators — Mol2Mol, LibInvent,
+LinkInvent, Pepinvent. The RNN calls <code>torch.multinomial</code> directly with no alternative.
+The default beam size is 64, and in the sampling run mode the beam size is taken from the batch
+size. The code carries a warning that beam-search sampling may be very slow.</p>
+
+<div class="say"><b>Why beam search for Mol2Mol specifically</b>
+Mol2Mol takes one input molecule and answers "what is near it?". Beam search is the natural
+decoder for that question — it enumerates the most likely transformations deterministically,
+which is exactly the "exhaustive local chemical space exploration" the Tibo 2024 paper is named
+after. For de novo generation the same determinism would be useless: you would get the same
+molecules every step.</div>
+
+<div class="trap"><b>Why beam search is never used in RL</b>
+It is deterministic and biased toward high-likelihood (prior-typical) sequences. That kills
+exploration, and — more fundamentally — it breaks the assumption that the batch is a sample
+from the current policy, which is what makes the update a valid policy gradient at all. RL
+samples; beam search is for the sampling run mode.</div>
+
+<h2><span class="n">3</span> On-policy or off-policy?</h2>
+
+<p><strong>Yes, the distinction applies, and the answer is "on-policy, with an optional off-policy
+component".</strong></p>
+
+<ul>
+<li><strong>On-policy:</strong> each RL step, the agent samples a fresh batch of SMILES from
+<em>itself</em> at its current weights, and those are what the update uses. This is the default
+path.</li>
+<li><strong>Off-policy:</strong> the <em>inception buffer</em> injects previously-generated
+high scorers into the batch. Those were produced by older agent weights, so that component is
+experience replay. Defaults: memory of 50, 10 replayed per step.</li>
+</ul>
+
+<p>Note also <code>randomize_smiles = True</code> by default in the RL parameters: the sampled
+molecules are re-written as randomized SMILES before being scored. Strictly, a re-randomized
+string was not the string the policy emitted — another small step away from pure on-policy, and
+the same mechanism Augmented Memory later exploits deliberately.</p>
+
+<div class="found"><b>Why REINVENT can mix in off-policy data so casually</b>
+A vanilla policy gradient needs importance weights to use data from a different policy. DAP does
+not, because its loss is a <em>regression onto a target likelihood</em>: given any sequence T, you
+can compute <code>log P_aug(T)</code> and <code>log P_agent(T)</code> and take the squared
+difference, regardless of where T came from. That structural property is what makes replay cheap
+here — and it is precisely the opening that Augmented Memory drives a truck through, reusing each
+oracle score for many updates.</div>
+
+<h2><span class="n">4</span> So is DAP actually reinforcement learning?</h2>
+
+<p>This is the question you will get, and the source answers it cleanly. The DAP loss is:</p>
+
+<pre><code># runmodes/RL/reward.py
+def dap_strategy(agent_lls, scores, prior_lls, sigma):
+    augmented_lls = prior_lls + sigma * scores
+    loss = torch.pow((augmented_lls - agent_lls), 2)
+    return loss, augmented_lls</code></pre>
+
+<p>The prior is frozen and the scores come from the oracle, so <code>augmented_lls</code> carries
+no gradient. Differentiating:</p>
+
+<div class="eq">∇<sub>θ</sub> L = −2 ( log P_aug − log P_agent ) · ∇<sub>θ</sub> log P_agent</div>
+
+<p>which is a REINFORCE update with advantage <code>A = log P_aug − log P_agent</code>. Expand it:</p>
+
+<div class="eq">A = σ·S(T) − [ log P_agent(T) − log P_prior(T) ]</div>
+
+<p>Reward, minus the pointwise log-ratio whose expectation is <code>KL(agent ‖ prior)</code>. That
+is the KL-regularised policy-gradient advantage — the RLHF objective.</p>
+
+<div class="found"><b>The smoking gun</b>
+You do not have to argue this from the algebra. REINVENT4 <em>ships both forms</em>. Sitting in the
+same file is:
+<pre style="margin:.6em 0 0"><code>def dap_reinforce_strategy(agent_lls, scores, prior_lls, sigma):
+    reward = prior_lls + sigma * scores - agent_lls
+    loss = reinforce_loss(reward, agent_lls)</code></pre>
+<p style="margin:.6em 0 0">An explicit REINFORCE surrogate whose reward is <em>exactly</em> the
+advantage that differentiating the squared loss produces. The two agree in expectation up to a
+constant baseline and a factor of two. If anyone asks whether DAP is "really RL", the authors
+answered by implementing it both ways.</p></div>
+
+<p><strong>The precise answer to give:</strong> yes — sequences are sampled on-policy, and the
+update is a policy gradient with a specific KL-regularised advantage estimator. It is unusual in
+being written as a regression rather than as a surrogate loss, and it has no learned baseline and
+no value function. "Not really RL" is wrong; "RL with an unusual parameterisation" is right.</p>
+
+<div class="trap"><b>One piece of sloppy naming to be ready for</b>
+The docstrings call the prior the "critic" (<code>prior_lls: prior (critic) log-likelihood</code>).
+It is not a critic in the actor–critic sense — it is frozen, it is never trained, and it estimates
+no value. It is a KL reference. If someone latches onto the word, correct it gently; it is a
+comment, not a claim in the paper.</div>
+
+<h2><span class="n">5</span> Eq. 7 — the loss has a floor, and the floor grows with the score</h2>
+
+<p>This is the most interesting paragraph in the theory section, and it is easy to read past.
+It is the authors admitting, precisely, that DAP chases a target the agent can never reach.</p>
+
+<h3>The setup: Eq. 5 and Eq. 6</h3>
+
+<p><strong>Eq. 5</strong> is the augmented likelihood, <code>log P_aug(T) = log P_prior(T) + σ·S(T)</code>.
+<strong>Eq. 6</strong> is the DAP loss, <code>L(T) = [log P_aug(T) − log P_agent(T)]²</code>.
+The paper then makes an observation about the <em>range</em> of Eq. 5:</p>
+
+<ul>
+<li><code>log P_prior(T) ≤ 0</code> — it is a real log-likelihood, so it cannot be positive.</li>
+<li><code>S(T) ∈ [0, 1]</code> — transforms and aggregation guarantee it.</li>
+<li>Therefore <code>σ·S(T) ∈ [0, σ]</code>, and <strong><code>log P_aug ∈ (−∞, σ]</code></strong>.</li>
+</ul>
+
+<div class="trap"><b>The problem in one line</b>
+That upper limit is <strong>σ, not 0</strong>. So <code>log P_aug</code> can be <em>positive</em> —
+and a positive log-likelihood means a probability greater than 1. It is not an attainable
+log-likelihood for any distribution. The agent is being regressed onto a number it is
+mathematically forbidden from producing.</div>
+
+<h3>Deriving Eq. 7</h3>
+
+<p>Write <code>a = log P_aug</code> (fixed for a given T — the prior is frozen and the score comes
+from the oracle) and <code>x = log P_agent ∈ (−∞, 0]</code>. Minimise <code>L = (a − x)²</code>
+over the values <code>x</code> is allowed to take:</p>
+
+<ul>
+<li>If <code>a ≤ 0</code>: pick <code>x = a</code>. Loss <strong>0</strong> — attainable, no floor.</li>
+<li>If <code>a &gt; 0</code>: <code>(a − x)²</code> keeps shrinking as <code>x</code> grows, but
+<code>x</code> stops at 0. Best case <code>x = 0</code>, loss <strong><code>a²</code></strong>.</li>
+</ul>
+
+<div class="eq">ℒ(T) ≥ max( 0, log P_prior(T) + σ·S(T) )²&nbsp;&nbsp;&nbsp;&nbsp;(7)</div>
+
+<p>The <code>max(0, ·)</code> is just the case split. Below zero the target is reachable and the
+floor is zero; above zero there is an <strong>irreducible residual</strong> no amount of training
+can remove.</p>
+
+<h3>How big is the floor, really?</h3>
+
+<p>With the default <code>σ = 128</code>, and taking a typical drug-like SMILES at
+<code>log P_prior ≈ −30</code> (illustrative — it varies with length and how typical the molecule
+is):</p>
+
+<table>
+<thead><tr><th>S(T)</th><th>σ·S(T)</th><th>log P_aug</th><th>Loss floor</th></tr></thead>
+<tbody>
+<tr><td>0.10</td><td>12.8</td><td>−17.2</td><td>0 — reachable</td></tr>
+<tr><td>0.23</td><td>30</td><td>≈ 0</td><td>0 — the crossover</td></tr>
+<tr><td>0.30</td><td>38.4</td><td>+8.4</td><td>≈ 71</td></tr>
+<tr><td>0.60</td><td>76.8</td><td>+46.8</td><td>≈ 2 190</td></tr>
+<tr><td>0.90</td><td>115.2</td><td>+85.2</td><td>≈ 7 260</td></tr>
+</tbody>
+</table>
+
+<p>The crossover sits at <code>S* = |log P_prior| / σ</code> — here about <strong>0.23</strong>. So
+with the shipped defaults, essentially every molecule you actually care about is on the
+unreachable side of the line. This is not an edge case; it is the normal operating regime.</p>
+
+<h3>Consequence: the loss goes UP when things go well</h3>
+
+<p>The floor grows with the score. So as RL succeeds and the agent starts producing high scorers,
+the lower bound on its own loss <em>rises</em>. The paper points at Fig. 2d for exactly this.</p>
+
+<p>The second half of the explanation is the batching. Each epoch samples a <strong>fresh</strong>
+batch. The optimizer reduces the loss on batch <em>t</em> — but batch <em>t</em> is never
+re-evaluated. What you log at step <em>t+1</em> is the loss on <em>new</em> molecules, which (if
+learning is working) score higher and therefore carry a higher floor. The reduction happens; you
+just never measure it.</p>
+
+<div class="say"><b>Say on stage</b>
+"In REINVENT, a rising training loss is evidence that the method is working. The loss is not a
+progress metric — it is a diagnostic you should basically ignore."</div>
+
+<p>The paper adds the sharpest version of this: the bound is highest for batches that are
+<em>both</em> high-scoring <em>and</em> likely under the prior. Those are the molecules you most
+want — good score and chemically typical, so <code>log P_prior</code> is near 0 and
+<code>σS</code> is near σ. <strong>Maximum success produces maximum loss.</strong></p>
+
+<h3>What to watch instead</h3>
+
+<p>The RL loop logs more than the loss — <code>prior_mean_nll</code>, <code>agent_mean_nll</code>,
+<code>augmented_mean_nll</code> and the score all go to TensorBoard. The two that matter:</p>
+
+<ul>
+<li><strong>Mean score</strong> — the actual objective.</li>
+<li><strong>agent NLL − prior NLL</strong> — the pointwise log-ratio whose expectation is
+<code>KL(agent ‖ prior)</code>. This is your drift gauge: it tells you how far the agent has walked
+away from chemically plausible space, which the loss cannot.</li>
+</ul>
+
+<p>Consistent with all of this, the stage terminators in the code key on <code>max_steps</code> and
+<code>max_score</code> — never on a loss threshold.</p>
+
+<h3>Why "this is not a problem in practice"</h3>
+
+<p>Because the <em>gradient direction</em> is unaffected. From §4, the update is
+<code>A·∇log P_agent</code> with <code>A = log P_aug − log P_agent</code>. When
+<code>log P_aug &gt; 0</code> we get <code>A ≥ log P_aug &gt; 0</code>: a persistent, strictly
+positive push to raise that sequence's likelihood. An unreachable target simply means the pressure
+never switches off — which, for the sequences you want more of, is the desired behaviour. What
+stops it is the softmax normalisation and competition from other sequences, not convergence of
+the residual.</p>
+
+<div class="trap"><b>Where it does bite — worth one honest sentence</b>
+A squared loss weights each sequence by its residual, so the gradient is dominated by the
+highest-scoring, most-prior-likely molecules in the batch. That is defensible — but it means
+the effective step size scales with σ² and with the score, and it is one reason σ cannot be
+tuned independently of the learning rate. It also explains why runs terminate on a step budget
+or a score threshold rather than on convergence: <em>there is no fixed point for the residual
+to settle into.</em></div>
+
+<div class="say"><b>Connects back to the pre-read</b>
+This is the rigorous form of the caveat in <code>00-pre-read-brief.html</code> §1: P_aug is
+unnormalised, so DAP targets the right object (the KL-regularised optimum) without being an exact
+solver for it. Eq. 7 is the authors quantifying exactly how far off the target sits. Note also the
+sentence just before it — "various other loss functions have been considered [46] … see 3.1.1" —
+which is the paper pointing at the same DAP/SDAP/MASCOF/MAULI comparison the source code
+attributes to the LibINVENT paper.</div>
+
+<h2><span class="n">6</span> The other reward strategies</h2>
+
+<p>Four alternatives ship alongside DAP, and three are deprecated with
+<code>FutureWarning</code>s: <strong>SDAP</strong> (same augmented likelihood, different scalarisation
+— effectively a smaller learning rate), <strong>MASCOF</strong> and <strong>MAULI</strong>. The code
+comment is blunt: DAP is the best choice, SDAP behaves like a lower learning rate, and the other
+two "do not seem to be useful at all".</p>
+
+<div class="say"><b>Useful citation</b>
+That comparison is <em>not</em> in Olivecrona 2017 or in the REINVENT4 paper. The source points at
+the <strong>LibINVENT</strong> paper (10.1021/acs.jcim.1c00469) — the reward-strategy ablation lives
+there. Worth knowing if someone asks why DAP and not one of the others.</div>
+
+<h2><span class="n">7</span> Defaults worth having in your head</h2>
+
+<table>
+<thead><tr><th>Parameter</th><th>Default</th><th>Why it matters</th></tr></thead>
+<tbody>
+<tr><td><code>learning_strategy.type</code></td><td><code>dap</code></td><td>the others are deprecated</td></tr>
+<tr><td><code>sigma</code></td><td><strong>128</strong></td><td>the KL/reward exchange rate; a surprisingly large number because scores are in [0,1] while log-likelihoods are tens of nats</td></tr>
+<tr><td><code>rate</code></td><td>0.0001</td><td>Adam learning rate</td></tr>
+<tr><td><code>batch_size</code></td><td>100</td><td>molecules sampled per RL step — also the oracle calls per step</td></tr>
+<tr><td><code>sample_strategy</code></td><td><code>multinomial</code></td><td>transformers only; RNN has no choice</td></tr>
+<tr><td><code>temperature</code></td><td>1.0</td><td>unmodified softmax</td></tr>
+<tr><td><code>randomize_smiles</code></td><td><code>True</code></td><td>sampled SMILES are re-randomized before scoring</td></tr>
+<tr><td><code>unique_sequences</code></td><td><code>False</code></td><td>duplicates within a batch are kept</td></tr>
+<tr><td><code>inception</code></td><td>50 stored / 10 replayed</td><td>the off-policy component</td></tr>
+<tr><td><code>diversity_filter.bucket_size</code></td><td>25</td><td>scaffolds past this score zero</td></tr>
+</tbody>
+</table>
+
+<div class="say"><b>σ = 128 is a good slide</b>
+It looks arbitrary until you notice the units. <code>S(T)</code> lives in [0,1]; <code>log P</code>
+for a 40-token SMILES is tens of nats. For the reward term to compete with the prior term at all,
+σ has to be large. It is not a tuned magic number so much as a unit conversion — and that framing
+usually lands well with an ML audience.</div>
+
+<h2><span class="n">8</span> The scoring function: transforms and aggregation</h2>
+
+<p>The other half of the theory section, and the part that produces <code>S(T)</code> — the single
+number that DAP multiplies by σ. It happens in two steps.</p>
+
+<h3>Step 1 — transforms: raw property → [0, 1]</h3>
+
+<p>Each component emits a raw value in its own units: a docking score in kcal/mol, a logP, a
+molecular weight. DAP needs a bounded desirability, so each component is passed through a
+<em>transform</em>. The sigmoid is the workhorse:</p>
+
+<pre><code># scoring/transforms/sigmoids.py
+x = values - (self.high + self.low) / 2
+k = 10.0 * self.k / (self.high - self.low)
+transformed = stable_sigmoid(x, k)</code></pre>
+
+<div class="eq">s = σ<sub>logistic</sub>( k·(v − (low+high)/2) ),&nbsp;&nbsp; k = 10·k<sub>param</sub> / (high − low)</div>
+
+<p>So <code>low</code> and <code>high</code> do not clip anything — they define <em>where the
+transition sits and how wide it is</em>. The curve is centred at their midpoint and its steepness
+is scaled by the window width, so <code>k</code> means the same thing whether your property
+ranges over 0–1 or 0–1000. <strong>ReverseSigmoid is literally a sign flip</strong> — the source
+carries a <code>FIXME</code> saying so — for properties where lower is better.</p>
+
+<p>The others: <strong>double sigmoid</strong> multiplies a rising and a falling sigmoid to make a
+<em>band</em>, rewarding values inside a window and penalising both tails (logP between 2 and 4);
+<strong>step</strong> is a hard threshold; <strong>value mapping</strong> is a lookup for
+categorical outputs; <strong>exponential decay</strong> for one-sided soft preferences.</p>
+
+<div class="say"><b>Worth a slide</b>
+Nearly all practical reward shaping in REINVENT happens here, not in the RL algorithm. Changing a
+sigmoid's <code>low</code>/<code>high</code> changes what the agent optimises far more than tuning
+σ does. This is also exactly where our PMO-Dock <code>geam</code> and <code>hit</code> shapings
+live conceptually — <code>hit</code>'s Gaussian distance-to-window product is a double sigmoid in
+spirit.</div>
+
+<h3>Step 2 — aggregation: many components → one score</h3>
+
+<p>Two modes, both with normalised weights:</p>
+
+<div class="eq">arithmetic:&nbsp; S = Σᵢ sᵢ · (wᵢ / Σⱼ wⱼ)<br>geometric:&nbsp;&nbsp; S = Πᵢ sᵢ<sup>(wᵢ / Σⱼ wⱼ)</sup></div>
+
+<p>The geometric form is a weighted average <em>in log space</em>:
+<code>S = exp( Σᵢ (wᵢ/W)·log sᵢ )</code>. The practical difference is total:</p>
+
+<table>
+<thead><tr><th>Mode</th><th>Behaviour</th><th>Use when</th></tr></thead>
+<tbody>
+<tr><td><strong>Arithmetic</strong></td><td>A zero on one component is compensable — a molecule can win on potency while failing solubility</td><td>objectives are genuinely tradeable</td></tr>
+<tr><td><strong>Geometric</strong></td><td>Any component near zero drags the product to zero. <strong>Every objective is a veto.</strong></td><td>all criteria are mandatory</td></tr>
+</tbody>
+</table>
+
+<p>Scores are clamped at <code>1e-8</code> before the product, so a hard zero does not produce a
+literal zero or a <code>log(0)</code>.</p>
+
+<div class="found"><b>A detail worth knowing, and nicely done</b>
+NaN components are masked out of <em>both</em> the scores and the weight normalisation
+(<code>weights[nans] = np.nan</code>, then <code>nansum</code>). So if a component fails — a docking
+run crashes, a predictor rejects a molecule — it is <em>excluded</em> and the remaining weights
+renormalise, rather than silently scoring zero and poisoning the molecule. An obvious-in-hindsight
+piece of engineering that is easy to get wrong, and a good concrete example when you make the
+"this is a software paper and that is valuable" point.</div>
+
+<footer>
+Section notes for paper #0 · <code>reports/2026-11-05-reinvent4-seminar/00c-theory-decoding-and-policy.html</code><br>
+Source checked: <code>/mnt/weka/gsimonyan/large-assets/reinvent4/src/reinvent</code> @ v4.5.11 ·
+<code>runmodes/RL/reward.py</code>, <code>runmodes/RL/validation.py</code>,
+<code>models/reinvent/models/model.py</code>, <code>models/transformer/transformer.py</code>
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abstract &amp; Introduction</title>
+<style>
+:root{
+  --bg:#fbfaf8; --fg:#1a1915; --muted:#6b6862; --rule:#e3dfd8;
+  --card:#ffffff; --accent:#8a4b2a; --accent-soft:#f3e9e2; --warn:#9c3a2e; --warn-soft:#f7e7e4;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#15161a; --fg:#e8e6e1; --muted:#9a968e; --rule:#2c2e34;
+    --card:#1c1e23; --accent:#d99a6c; --accent-soft:#2a2320; --warn:#e08a7a; --warn-soft:#2e2220;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15161a; --fg:#e8e6e1; --muted:#9a968e; --rule:#2c2e34;
+  --card:#1c1e23; --accent:#d99a6c; --accent-soft:#2a2320; --warn:#e08a7a; --warn-soft:#2e2220;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:16px/1.65 ui-serif,Georgia,'Iowan Old Style',serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:840px;margin:0 auto;padding:48px 16px 110px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 .3em;letter-spacing:-.01em}
+h2{font-size:1.22rem;margin:2.6em 0 .5em;padding-bottom:.3em;border-bottom:1px solid var(--rule)}
+h3{font-size:1.02rem;margin:1.8em 0 .35em}
+.sub{color:var(--muted);font-size:1rem;margin:0 0 2em}
+p{margin:0 0 1em}
+code{font-family:var(--mono);font-size:.87em;background:var(--accent-soft);padding:.1em .35em;border-radius:3px}
+.lede{border-left:3px solid var(--accent);padding:.1em 0 .1em 1.1em;margin:0 0 2em}
+table{width:100%;border-collapse:collapse;margin:1.2em 0;font-size:.9rem;
+  font-family:system-ui,-apple-system,sans-serif}
+th,td{text-align:left;padding:.6em .7em;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.say,.trap{border-radius:6px;padding:.8em 1em;margin:1.1em 0;font-size:.94rem}
+.say{background:var(--accent-soft)}
+.trap{background:var(--warn-soft);border-left:3px solid var(--warn)}
+.say b,.trap b{display:block;font-family:system-ui,sans-serif;font-size:.72rem;
+  letter-spacing:.07em;text-transform:uppercase;margin-bottom:.3em}
+.say b{color:var(--accent)} .trap b{color:var(--warn)}
+.term{background:var(--card);border:1px solid var(--rule);border-radius:7px;
+  padding:.9em 1.1em;margin:.8em 0}
+.term h3{margin:0 0 .3em}
+.term p{margin:0 0 .5em;font-size:.95rem}
+.term p:last-child{margin-bottom:0}
+.where{font-family:system-ui,sans-serif;font-size:.78rem;color:var(--muted);
+  letter-spacing:.03em}
+ul{margin:0 0 1em;padding-left:1.3em} li{margin:.35em 0}
+ol{margin:0 0 1em;padding-left:1.4em} ol li{margin:.4em 0}
+footer{margin-top:3.5em;padding-top:1.1em;border-top:1px solid var(--rule);
+  color:var(--muted);font-size:.85rem;font-family:system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>REINVENT4 — abstract &amp; introduction</h1>
+<p class="sub">Section notes for the target paper, plus the med-chem vocabulary it assumes you have.</p>
+
+<p class="lede">
+The abstract is a capability matrix, not a result. It announces
+<em>architectures</em> × <em>learning strategies</em> × <em>tasks</em>, and claims the
+contribution is having all of them in one place. Read it that way and it stops feeling vague.
+</p>
+
+<h2>The abstract, decomposed</h2>
+
+<p>Every clause in the abstract is filling one of three slots:</p>
+
+<table>
+<thead><tr><th>Slot</th><th>What the abstract lists</th><th>What it actually means</th></tr></thead>
+<tbody>
+<tr>
+  <td><strong>Architectures</strong></td>
+  <td>RNNs and transformers</td>
+  <td>The <em>generator</em> — the model that emits SMILES. RNN for de novo generation; transformers for the input-conditioned tasks.</td>
+</tr>
+<tr>
+  <td><strong>Learning strategies</strong></td>
+  <td>transfer learning, reinforcement learning, curriculum learning</td>
+  <td>The <em>run mode</em> — how you move the model toward what you want. These are alternatives, not a pipeline.</td>
+</tr>
+<tr>
+  <td><strong>Tasks</strong></td>
+  <td>de novo design, R-group replacement, library design, linker design, scaffold hopping, molecule optimization</td>
+  <td>Med-chem job descriptions. Glossary below.</td>
+</tr>
+</tbody>
+</table>
+
+<p>Plus the engineering claims: command-line tool, TOML or JSON config, Apache 2.0, reference
+implementations intended for education and method development, and in production use at
+AstraZeneca. That last one is a quiet credibility claim and worth one sentence on stage.</p>
+
+<h2>Six tasks, four models</h2>
+
+<p><strong>This is the clarifying observation to open with.</strong> The six "tasks" are not a
+separate axis — they collapse onto the four generators:</p>
+
+<table>
+<thead><tr><th>Task</th><th>Generator</th><th>What is held fixed</th></tr></thead>
+<tbody>
+<tr><td>De novo design</td><td>Reinvent (RNN)</td><td>nothing — starts from an empty string</td></tr>
+<tr><td>R-group replacement</td><td>LibInvent</td><td>the core scaffold</td></tr>
+<tr><td>Library design</td><td>LibInvent</td><td>the core scaffold (+ a reaction route)</td></tr>
+<tr><td>Linker design</td><td>LinkInvent</td><td>two end fragments</td></tr>
+<tr><td>Scaffold hopping</td><td>LinkInvent</td><td>the periphery — the core is replaced</td></tr>
+<tr><td>Molecule optimization</td><td>Mol2Mol</td><td>overall similarity to a start molecule</td></tr>
+</tbody>
+</table>
+
+<div class="say"><b>Say on stage</b>
+"Six task names, four models. The task is just a statement of which part of the molecule you're
+holding fixed — and that constraint is carried by the generator, not by the reward. That's the
+design decision the whole paper rests on."</div>
+
+<p>Note the symmetry worth pointing out: <strong>R-group replacement and scaffold hopping are
+mirror images.</strong> One freezes the core and varies the periphery; the other freezes the
+periphery and varies the core.</p>
+
+<h2>Glossary</h2>
+
+<div class="term">
+<h3>Forward design</h3>
+<p>Molecule → property. You have a structure and predict what it will do: QSAR/QSPR models,
+docking, ADMET predictors. The classical direction, and the one that actually works well.</p>
+<p>Limitation: you can only evaluate molecules you have already written down, so you are
+confined to whatever library you enumerated.</p>
+</div>
+
+<div class="term">
+<h3>Inverse design</h3>
+<p>Property → molecule. State the properties you want and have the method produce structures
+that have them. This is the framing the whole generative-chemistry field uses to justify itself,
+and it is the move the introduction makes to motivate REINVENT.</p>
+<div class="trap"><b>The honest caveat — good seminar material</b>
+Nothing here actually inverts the structure–property map. REINVENT does inverse design by
+running a <em>forward</em> model thousands of times inside an optimization loop: the scoring
+function is a forward predictor, and RL searches against it. "Inverse design" names the goal,
+not the mechanism. This is also why sample efficiency is the field's central metric — each
+"inversion" step costs a forward evaluation, and when that is a docking run, it is expensive.</div>
+</div>
+
+<div class="term">
+<h3>De novo design</h3>
+<p>Generating molecules from scratch with no starting structure. Latin "from new". The motivating
+number is that drug-like chemical space is usually quoted at around 10<sup>60</sup> molecules,
+against roughly 10<sup>8</sup> in PubChem — you cannot enumerate it, so you must generate into it.</p>
+<p class="where">REINVENT: the <code>Reinvent</code> prior.</p>
+</div>
+
+<div class="term">
+<h3>R-group replacement (R-group decoration)</h3>
+<p>A drug molecule decomposes into a central <em>core</em> (scaffold) plus substituents hanging off
+it, called R-groups. R-group replacement keeps the core fixed and swaps the substituents. This is
+the single most common activity in lead optimization — the medicinal chemist's day job — because
+the core usually carries the binding and the R-groups tune potency, solubility and metabolism.</p>
+<p class="where">REINVENT: <code>LibInvent</code>. Input is a scaffold with attachment points marked
+<code>*</code>; output is the groups to fill them.</p>
+</div>
+
+<div class="term">
+<h3>Library design</h3>
+<p>Designing a <em>set</em> of compounds sharing a common core, to be made and screened together.
+Different from single-compound design in two ways: you care about coverage and diversity across
+the set rather than one best molecule, and all members should be reachable by the same reaction
+chemistry so they can be synthesized in parallel.</p>
+<p class="where">REINVENT: <code>LibInvent</code> again, with reaction filters constraining the
+decorations to what the intended reaction can actually produce. That synthesizability constraint
+is what separates library design from plain R-group replacement.</p>
+</div>
+
+<div class="term">
+<h3>Linker design</h3>
+<p>You have two molecular fragments you want in the final compound; generate the chemistry that
+joins them. Two standard situations: fragment-based drug discovery, where two weak fragments bind
+adjacent pockets and linking them gives a much more potent molecule; and PROTACs, where a target
+ligand and an E3-ligase ligand must be joined by a linker whose length and rigidity determine
+whether the thing works at all.</p>
+<p class="where">REINVENT: <code>LinkInvent</code>. Input is two warheads, output is the linker.</p>
+</div>
+
+<div class="term">
+<h3>Scaffold hopping</h3>
+<p>Replace the central core with a <em>different</em> core while keeping the substituents and the
+spatial arrangement that drive activity — a different chemotype, similar biology. Reasons to want
+it: getting out of a competitor's patent space, fixing toxicity or metabolic liabilities that the
+core causes, improving synthesizability, or simply novelty.</p>
+<p class="where">REINVENT: <code>LinkInvent</code> — treat the two substituents as the fixed ends and
+generate a new "linker", which is the new core. Also reachable with Mol2Mol.</p>
+</div>
+
+<div class="term">
+<h3>Molecule optimization</h3>
+<p>Start from a known molecule and make modest modifications that improve its properties while
+keeping what already works. The constraint is a similarity radius around the start molecule rather
+than a fixed substructure — which makes it looser than R-group replacement and far more constrained
+than de novo design. This is lead optimization.</p>
+<p class="where">REINVENT: <code>Mol2Mol</code>, a transformer trained on pairs of similar molecules.
+This is exactly our PMO-Dock <em>lead</em> task.</p>
+</div>
+
+<div class="term">
+<h3>Curriculum learning</h3>
+<p>Train on progressively harder objectives instead of the full hard objective from the start —
+borrowed from mainstream ML, not invented here.</p>
+<p><strong>Why it is needed:</strong> with a demanding multi-parameter objective, an untrained agent
+scores near zero on essentially everything it generates. No variation in reward means no learning
+signal, and the run never gets off the ground. Easy early stages give it a foothold; later stages
+tighten the objective.</p>
+<p class="where">REINVENT: consecutive <code>[[stage]]</code> blocks, each with its own scoring
+function and a termination criterion. The agent checkpoint carries forward between stages; the
+prior never changes. Our configs use a single stage.</p>
+</div>
+
+<div class="term">
+<h3>Transfer learning (for contrast)</h3>
+<p>Fine-tune the prior on a focused set of molecules so its output <em>distribution</em> shifts
+toward that chemistry — e.g. train on known kinase inhibitors to make it emit kinase-inhibitor-like
+structures.</p>
+<p><strong>The distinction that matters:</strong> transfer learning needs example molecules and has
+no scoring function; reinforcement learning needs a scoring function and no examples. If you have
+actives, TL is cheaper. If you only have an objective, RL is the only option. Most real campaigns
+use TL to focus the prior, then RL to optimize.</p>
+</div>
+
+<h2>What the introduction is doing</h2>
+
+<p>The intro is a standard field-motivation arc. The moves, in order:</p>
+
+<ol>
+<li><strong>Chemical space is too big to enumerate.</strong> Hence screening an existing library can
+only find what is already in it.</li>
+<li><strong>So invert the problem</strong> — forward design (screen and filter) gives way to inverse
+design (generate toward a goal).</li>
+<li><strong>A short history of generative molecular design:</strong> VAEs, GANs, RNNs, graph models,
+transformers; SMILES-string versus molecular-graph representations.</li>
+<li><strong>Generation alone is not enough</strong> — an unguided generative model samples its
+training distribution. You need an optimization algorithm on top, which is where RL enters.</li>
+<li><strong>The REINVENT lineage:</strong> v1 (2017) → v2 (2020) → v3 → v4, with the generators having
+grown up as separate codebases.</li>
+<li><strong>Hence v4's stated purpose:</strong> consolidate them, provide reference implementations,
+support education and method development, and serve production use at AstraZeneca.</li>
+</ol>
+
+<div class="say"><b>The honest framing for your talk</b>
+Point 6 is the actual contribution. This is a software/consolidation paper, and that is a
+legitimate and useful kind of paper — reference implementations are how a field stops
+re-implementing the same RL loop badly. Saying this up front buys you credibility and means
+nobody spends the Q&amp;A hunting for a novel method that isn't there.</div>
+
+<footer>
+Section notes for paper #0 · <code>reports/2026-11-05-reinvent4-seminar/00b-abstract-and-intro.html</code><br>
+Mechanisms the paper omits: <code>00-pre-read-brief.html</code> · Reading plan: <code>index.html</code>
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What REINVENT4 Assumes</title>
+<style>
+:root{
+  --bg:#fbfaf8; --fg:#1a1915; --muted:#6b6862; --rule:#e3dfd8;
+  --card:#ffffff; --accent:#8a4b2a; --accent-soft:#f3e9e2; --warn:#9c3a2e; --warn-soft:#f7e7e4;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#15161a; --fg:#e8e6e1; --muted:#9a968e; --rule:#2c2e34;
+    --card:#1c1e23; --accent:#d99a6c; --accent-soft:#2a2320; --warn:#e08a7a; --warn-soft:#2e2220;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15161a; --fg:#e8e6e1; --muted:#9a968e; --rule:#2c2e34;
+  --card:#1c1e23; --accent:#d99a6c; --accent-soft:#2a2320; --warn:#e08a7a; --warn-soft:#2e2220;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:16px/1.65 ui-serif,Georgia,'Iowan Old Style',serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:820px;margin:0 auto;padding:48px 16px 110px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 .3em;letter-spacing:-.01em}
+h2{font-size:1.22rem;margin:2.8em 0 .5em;padding-bottom:.3em;border-bottom:1px solid var(--rule)}
+h2 .n{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-right:.6em}
+.sub{color:var(--muted);font-size:1rem;margin:0 0 2em}
+p{margin:0 0 1em}
+code{font-family:var(--mono);font-size:.87em;background:var(--accent-soft);padding:.1em .35em;border-radius:3px}
+.eq{font-family:var(--mono);font-size:.95rem;text-align:center;margin:1.3em 0;
+  padding:.9em;background:var(--card);border:1px solid var(--rule);border-radius:6px;overflow-x:auto}
+.lede{border-left:3px solid var(--accent);padding:.1em 0 .1em 1.1em;margin:0 0 2em}
+.say,.trap{border-radius:6px;padding:.8em 1em;margin:1em 0;font-size:.94rem}
+.say{background:var(--accent-soft)}
+.trap{background:var(--warn-soft);border-left:3px solid var(--warn)}
+.say b,.trap b{display:block;font-family:system-ui,sans-serif;font-size:.72rem;
+  letter-spacing:.07em;text-transform:uppercase;margin-bottom:.3em}
+.say b{color:var(--accent)} .trap b{color:var(--warn)}
+.quick{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:1em 1.3em;margin:1.5em 0}
+.quick ul{margin:.4em 0 0;padding-left:1.2em}
+.quick li{margin:.35em 0;font-size:.94rem}
+ul{margin:0 0 1em;padding-left:1.3em} li{margin:.3em 0}
+footer{margin-top:3.5em;padding-top:1.1em;border-top:1px solid var(--rule);
+  color:var(--muted);font-size:.85rem;font-family:system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>The background REINVENT4 assumes</h1>
+<p class="sub">Read this <em>before</em> the paper. ~20 minutes. Eight mechanisms the paper names but does not explain.</p>
+
+<p class="lede">
+REINVENT4 reads smoothly, which is the danger. It states each mechanism in a sentence and
+cites elsewhere for the substance, so you can finish it feeling informed and still be unable
+to answer "how does the RL work?". These are the eight places that happens, in the order the
+paper hits them.
+</p>
+
+<div class="quick">
+<b style="font-family:system-ui,sans-serif;font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)">If you read nothing else</b>
+<ul>
+<li><strong>§1 is the whole talk.</strong> DAP is KL-regularised policy optimisation — the same objective as RLHF, published in 2017.</li>
+<li>The prior is <strong>frozen</strong> and acts as the anchor, not as an initialisation.</li>
+<li>σ is an <strong>inverse KL temperature</strong>, not a learning rate.</li>
+<li>Diversity filters make the reward <strong>history-dependent</strong>, so they change the objective.</li>
+</ul>
+</div>
+
+<h2><span class="n">1</span> DAP — the augmented likelihood</h2>
+
+<p><strong>What the paper says:</strong> "Direct Augmented Prior", with the formula, and moves on.</p>
+
+<p>A prior RNN defines a distribution over SMILES <em>strings</em>, factorised left-to-right:
+<code>log P(T) = Σᵢ log P(tᵢ | t&lt;ᵢ)</code>. Training makes an <em>agent</em>, initialised from the
+prior, prefer high-scoring molecules. The augmented likelihood defines the target:</p>
+
+<div class="eq">log P_aug(T) = log P_prior(T) + σ · S(T)</div>
+
+<p>and the agent is trained by regressing its own log-likelihood onto it, over sequences the
+agent itself sampled:</p>
+
+<div class="eq">L = [ log P_aug(T) − log P_agent(T) ]²&nbsp;&nbsp;&nbsp;T ~ agent</div>
+
+<p><strong>Here is the insight the paper never states, and it is the best thing in your talk.</strong>
+Exponentiate the target:</p>
+
+<div class="eq">P_aug(T) ∝ P_prior(T) · exp( σ · S(T) )</div>
+
+<p>That is exactly the closed-form optimum of a KL-regularised reward objective —</p>
+
+<div class="eq">max<sub>π</sub> &nbsp; E<sub>π</sub>[S(T)] − (1/σ)·KL( π ‖ P_prior )</div>
+
+<p>— whose solution is <code>π*(T) ∝ P_prior(T)·exp(σ S(T))</code>. So DAP is not an ad-hoc trick.
+It regresses the policy directly onto the known optimal KL-regularised policy, instead of
+reaching it by gradient ascent. This is the same objective that underpins RLHF. Olivecrona
+et al. were doing it on molecules in 2017.</p>
+
+<div class="say"><b>Say on stage</b>
+"The prior isn't a starting point you walk away from — it's a tether. The objective is
+reward minus a KL penalty to the prior, and σ sets the exchange rate. If that sounds like
+RLHF, it is: same objective, seven years earlier, on SMILES strings instead of text."</div>
+
+<div class="trap"><b>Be honest about this</b>
+<code>P_aug</code> is <em>unnormalised</em>, and a squared error on log-likelihoods is not the
+same thing as minimising a KL divergence. So DAP is a well-motivated heuristic that targets
+the right object, not an exact solver. If someone pushes, concede this cleanly — it is a
+better answer than overclaiming.</div>
+
+<p><strong>σ:</strong> inverse KL temperature. Too low and the reward barely moves the agent;
+too high and it drifts off the prior into high-scoring nonsense — invalid, unstable or
+degenerate structures. Tuning σ <em>is</em> tuning the exploration/realism trade-off.</p>
+
+<p><strong>vs. REINFORCE:</strong> REINFORCE ascends <code>E[∇log P(T)·S(T)]</code> with no anchor
+and collapses onto whatever the scoring function can be gamed into. DAP's prior term is what
+keeps outputs drug-like. People will ask whether this is "really RL": sequences are sampled
+on-policy from the agent, so yes, it is on-policy learning — but the update is a regression
+onto a target, not a policy gradient. Both halves of that sentence matter.</p>
+
+<h2><span class="n">2</span> Why the prior is frozen</h2>
+
+<p>Two networks, same architecture, same weights at step 0. The prior never updates. It appears
+in every loss term as the anchor from §1, so letting it drift would dissolve the regulariser.
+An agent checkpoint from one run can be a new run's agent while the prior stays the original —
+that is what the staged setup in §6 relies on.</p>
+
+<h2><span class="n">3</span> Randomized SMILES</h2>
+
+<p>Priors are trained on <em>randomized</em> (not canonical) SMILES — the same molecule written
+many ways. It regularises, converges better, overfits less (Arús-Pous 2019).</p>
+
+<div class="trap"><b>The consequence nobody states</b>
+If a molecule has many valid strings, then <code>P(one string) ≠ P(molecule)</code> — the
+molecule's probability is the sum over all its strings. So <code>log P_prior(T)</code> in the DAP
+formula is a string likelihood standing in for a molecule likelihood. It works, but it is an
+approximation sitting right inside the central equation.</div>
+
+<div class="say"><b>Your own war story</b>
+This isn't academic. REINVENT4's score cache keys on the <em>raw</em> string, so the same
+molecule written two ways counts as two cache misses and two oracle calls. In our PMO-Dock
+integration we had to set <code>no_cache = True</code> and do budget accounting on canonical
+SMILES ourselves. Concrete, specific, and nobody else in the room will have hit it.</div>
+
+<h2><span class="n">4</span> Inception buffer</h2>
+
+<p>A memory of the best-scoring molecules seen so far. Each step, some are mixed into the batch
+so their likelihood gets reinforced repeatedly instead of once. Cheap experience replay.
+Upstream guards it on the de novo generator only — it is not available for Mol2Mol or LibInvent.
+Contrast with Augmented Memory (§8), which pushes the same idea much harder.</p>
+
+<h2><span class="n">5</span> Diversity filters</h2>
+
+<p>Generated molecules are bucketed by scaffold. Once a bucket holds more than N, further
+molecules with that scaffold score <strong>zero</strong>, pushing the agent elsewhere.</p>
+
+<div class="trap"><b>The point worth making</b>
+This makes the reward a function of the molecule <em>and everything generated before it</em>.
+The objective is no longer stationary, and two runs with different filter settings are not
+comparable. It is a good engineering answer to mode collapse and a quiet problem for
+benchmarking — which is why we treat it as an ablation, not a default.</div>
+
+<h2><span class="n">6</span> Stages / curriculum learning</h2>
+
+<p>A run is a sequence of <code>[[stage]]</code> blocks, each with its own scoring function and a
+termination criterion. The agent checkpoint carries forward; the prior does not change. Train
+on an easy objective, then a harder one, rather than facing the full multi-parameter objective
+cold (Guo 2022). Most runs, including ours, use a single stage.</p>
+
+<h2><span class="n">7</span> Mol2Mol and the similarity tiers</h2>
+
+<p>Mol2Mol is a transformer taking source molecule → target molecule. Training pairs are mined
+by <strong>Tanimoto similarity</strong> rather than matched-molecular-pair rules, so the model
+learns "molecules similar to this one" in whatever band its training pairs occupied. Hence two
+separate shipped priors, <code>.m2m_high</code> and <code>.m2m_medium</code>, split near 0.5. The
+current prior adds a similarity-kernel regulariser tying generation probability to similarity
+(Tibo 2024, ~200 billion pairs).</p>
+
+<p>The architectural reason there are five generators instead of one: a plain left-to-right SMILES
+RNN <em>cannot</em> be conditioned on a scaffold, because the string is sequential. Scaffold
+decoration, linking and similarity each need their own encoder–decoder setup. That is the
+honest answer to "why not one model?".</p>
+
+<h2><span class="n">8</span> Scoring: transforms and aggregation</h2>
+
+<p>The part practitioners actually spend their time on, and the paper gives it a table. Each
+component emits a raw property (a docking score, logP, a QSAR output); a <em>transform</em>
+squashes it to [0,1] — sigmoid, reverse sigmoid, double sigmoid, step; then components are
+<em>aggregated</em> by weighted sum or product. Reward shaping lives entirely here. A product
+makes every objective a veto; a sum lets one strong component carry a molecule that fails
+another. Worth a slide, because it is where most real-world failures come from.</p>
+
+<h2>The three questions to rehearse</h2>
+
+<ul>
+<li><strong>"Is this really RL, or just regression?"</strong> → §1. On-policy sampling, regression
+update, targeting the KL-regularised optimum. Rehearse this one out loud.</li>
+<li><strong>"Why is a 2017 method still the baseline?"</strong> → the PMO benchmark found REINVENT
+the most sample-efficient method on average across 23 tasks. Sample efficiency under a fixed
+oracle budget is the metric that matters when the oracle is a docking run, and nothing has
+convincingly beaten it. Augmented Memory (2024) is the strongest challenger and is itself
+built on REINVENT.</li>
+<li><strong>"What would you change?"</strong> → reuse oracle calls more aggressively
+(Augmented Memory), and revisit DAP against modern off-policy methods (Svensson 2024 found
+that updating on low-scoring molecules too helps diversity). You have integration experience
+here; nobody else does.</li>
+</ul>
+
+<footer>
+Pre-read for the REINVENT4 seminar · <code>reports/2026-11-05-reinvent4-seminar/00-pre-read-brief.html</code><br>
+Full reading plan in <code>index.html</code>; citations in <code>../2026-10-30-reinvent4-integration/06-reinvent-lineage-bibliography.md</code>.
+</footer>
+
+</div>
+</body>
+</html>

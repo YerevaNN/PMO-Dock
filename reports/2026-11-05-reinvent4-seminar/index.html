@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REINVENT4 Seminar Prep</title>
+<style>
+:root{
+  --bg:#fbfaf8; --fg:#1a1915; --muted:#6b6862; --rule:#e3dfd8;
+  --card:#ffffff; --accent:#8a4b2a; --accent-soft:#f3e9e2;
+  --core:#8a4b2a; --depth:#3f6b52; --context:#4a5a86; --skim:#8a8577;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#15161a; --fg:#e8e6e1; --muted:#9a968e; --rule:#2c2e34;
+    --card:#1c1e23; --accent:#d99a6c; --accent-soft:#2a2320;
+    --core:#d99a6c; --depth:#7fb89a; --context:#8fa3d6; --skim:#7d7a73;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15161a; --fg:#e8e6e1; --muted:#9a968e; --rule:#2c2e34;
+  --card:#1c1e23; --accent:#d99a6c; --accent-soft:#2a2320;
+  --core:#d99a6c; --depth:#7fb89a; --context:#8fa3d6; --skim:#7d7a73;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.65 ui-serif,Georgia,'Iowan Old Style',serif;
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:860px; margin:0 auto; padding:56px 16px 120px}
+h1{font-size:2rem; line-height:1.2; margin:0 0 .3em; letter-spacing:-.01em}
+h2{font-size:1.3rem; margin:3em 0 .6em; padding-bottom:.3em; border-bottom:1px solid var(--rule)}
+h3{font-size:1.05rem; margin:2em 0 .4em}
+.sub{color:var(--muted); font-size:1.02rem; margin:0 0 2.5em}
+p{margin:0 0 1em}
+code{font-family:var(--mono); font-size:.87em; background:var(--accent-soft); padding:.1em .35em; border-radius:3px}
+a{color:var(--accent)}
+.lede{
+  border-left:3px solid var(--accent); padding:.1em 0 .1em 1.1em;
+  margin:0 0 2em; font-size:1.05rem;
+}
+table{width:100%; border-collapse:collapse; margin:1.2em 0; font-size:.92rem;
+  font-family:system-ui,-apple-system,sans-serif}
+th,td{text-align:left; padding:.6em .7em; border-bottom:1px solid var(--rule); vertical-align:top}
+th{font-size:.76rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600}
+.card{
+  background:var(--card); border:1px solid var(--rule); border-radius:8px;
+  padding:1.1em 1.3em; margin:1em 0;
+}
+.card h3{margin-top:0; display:flex; align-items:baseline; gap:.6em; flex-wrap:wrap}
+.num{
+  font-family:var(--mono); font-size:.78rem; color:var(--muted);
+  border:1px solid var(--rule); border-radius:4px; padding:.1em .45em; flex:none;
+}
+.tag{
+  font-family:system-ui,sans-serif; font-size:.68rem; font-weight:700; letter-spacing:.07em;
+  text-transform:uppercase; padding:.2em .5em; border-radius:3px; flex:none;
+}
+.t-core{background:var(--core); color:var(--bg)}
+.t-depth{background:var(--depth); color:var(--bg)}
+.t-context{background:var(--context); color:var(--bg)}
+.t-skim{background:var(--skim); color:var(--bg)}
+.meta{font-size:.84rem; color:var(--muted); font-family:system-ui,sans-serif; margin:-.2em 0 .9em}
+.card p{margin:0 0 .7em; font-size:.95rem}
+.card p:last-child{margin-bottom:0}
+.label{font-weight:700; font-size:.78rem; letter-spacing:.05em; text-transform:uppercase;
+  color:var(--muted); font-family:system-ui,sans-serif; display:block; margin-bottom:.15em}
+ul{margin:0 0 1em; padding-left:1.3em}
+li{margin:.3em 0}
+.pass{display:flex; gap:1em; margin:1.4em 0; align-items:flex-start}
+.pass-n{
+  font-family:var(--mono); font-size:.8rem; font-weight:700; color:var(--bg);
+  background:var(--accent); border-radius:50%; width:1.9em; height:1.9em; flex:none;
+  display:flex; align-items:center; justify-content:center; margin-top:.2em;
+}
+.pass-b{flex:1}
+.pass-b h3{margin:0 0 .2em}
+.legend{display:flex; gap:1.2em; flex-wrap:wrap; font-family:system-ui,sans-serif;
+  font-size:.8rem; color:var(--muted); margin:1em 0 2em}
+.legend span{display:flex; align-items:center; gap:.4em}
+.dot{width:.7em;height:.7em;border-radius:2px;flex:none}
+footer{margin-top:4em; padding-top:1.2em; border-top:1px solid var(--rule);
+  color:var(--muted); font-size:.85rem; font-family:system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>REINVENT4 seminar — preparation plan</h1>
+<p class="sub">What to read, in what order, and what to extract from each. Drafted 2026-11-05.</p>
+
+<p class="lede">
+The REINVENT4 paper is a <em>consolidation</em> paper, not a method paper. Almost every
+mechanism it names is a citation to somewhere else — the RL update is from 2017, the
+similarity tiers are from 2022, the staged objectives are from a different paper again.
+Narrated linearly it becomes a feature tour, and the first question from the audience
+("so how does the reinforcement learning actually work?") lands on a section that doesn't
+answer it. So the preparation is not "read the paper closely". It's: for each claim the
+paper makes, go find the paper that contains the mechanism.
+</p>
+
+<h2>A thesis worth building the talk around</h2>
+
+<p>
+REINVENT4 is best explained as a <strong>decomposition</strong>, not an algorithm:</p>
+
+<p style="text-align:center;font-family:var(--mono);font-size:.95rem;margin:1.4em 0">
+generator&nbsp;prior &nbsp;×&nbsp; run&nbsp;mode &nbsp;×&nbsp; scoring&nbsp;function
+</p>
+
+<p>
+Each axis is independent and swappable, and that orthogonality <em>is</em> the contribution
+— five generators × four run modes × an open scoring plugin system, in one codebase, where
+previously each was a separate repository. The one genuinely novel algorithm anywhere in
+the stack is Olivecrona's 2017 augmented likelihood, and it is unchanged across all four
+versions.
+</p>
+
+<p>
+If you make that the spine, the talk has an argument instead of a feature list, and the
+background papers stop being a digression — each one fills in a cell of the grid.
+</p>
+
+<h2>Where the mechanisms actually live</h2>
+
+<p>This is the map to build first. Left column is the REINVENT4 paper's own structure;
+right column is what you actually have to have read to narrate it.</p>
+
+<table>
+<thead><tr><th>REINVENT4 section</th><th>What the paper gives you</th><th>Where the mechanism is</th></tr></thead>
+<tbody>
+<tr><td>Generator: <em>Reinvent</em></td><td>"RNN over SMILES"</td><td>Olivecrona 2017 + Arús-Pous 2019 <span class="meta">(#1, #3)</span></td></tr>
+<tr><td>Generator: <em>LibInvent</em></td><td>architecture sketch</td><td>Fialková 2022, Arús-Pous 2020 <span class="meta">(#7, #8)</span></td></tr>
+<tr><td>Generator: <em>LinkInvent</em></td><td>architecture sketch</td><td>Guo 2023 <span class="meta">(#9)</span></td></tr>
+<tr><td>Generator: <em>Mol2Mol</em></td><td>"transformer, similarity-based"</td><td>He 2021 → He 2022 → Tibo 2024 <span class="meta">(#5, #6)</span></td></tr>
+<tr><td>Run mode: <em>RL</em></td><td>names DAP, gives the formula</td><td><strong>Olivecrona 2017</strong> — the derivation <span class="meta">(#1)</span></td></tr>
+<tr><td>Run mode: <em>staged learning</em></td><td>config syntax</td><td>Guo 2022 curriculum learning <span class="meta">(#10)</span></td></tr>
+<tr><td>Diversity filters</td><td>a list of filter names</td><td>Blaschke 2020 memory-assisted RL <span class="meta">(#11)</span></td></tr>
+<tr><td>Inception buffer</td><td>roughly one line</td><td>Olivecrona 2017 §experience replay; REINVENT 2.0 <span class="meta">(#1, #2)</span></td></tr>
+<tr><td>Scoring: transforms &amp; aggregation</td><td>table of transform shapes</td><td>REINVENT 2.0 + the code <span class="meta">(#2, #0)</span></td></tr>
+<tr><td>Transfer learning</td><td>standard fine-tuning</td><td>nothing extra needed</td></tr>
+</tbody>
+</table>
+
+<h2>Reading order — four passes</h2>
+
+<div class="legend">
+  <span><i class="dot" style="background:var(--core)"></i> core — read properly</span>
+  <span><i class="dot" style="background:var(--depth)"></i> depth — one generator each</span>
+  <span><i class="dot" style="background:var(--context)"></i> context — makes it a talk, not a manual</span>
+  <span><i class="dot" style="background:var(--skim)"></i> skim</span>
+</div>
+
+<div class="pass">
+  <div class="pass-n">1</div>
+  <div class="pass-b">
+    <h3>Build the map <span class="meta">~1 hour</span></h3>
+    <p>Read REINVENT4 (#0) once, fast, without chasing anything. Goal is only to produce
+    the table above in your own words and mark every place the paper defers to a citation.
+    Do not try to understand DAP from this paper — it will not work, and knowing that is
+    the point.</p>
+  </div>
+</div>
+
+<div class="pass">
+  <div class="pass-n">2</div>
+  <div class="pass-b">
+    <h3>The core mechanism <span class="meta">#1, #3, #2 — the heaviest session</span></h3>
+    <p>Olivecrona 2017 is the one paper to read with a pen. Everything else in the talk is
+    scaffolding around it. Then Arús-Pous 2019 (short, but it quietly undermines the
+    interpretation of the likelihood), then REINVENT 2.0 for vocabulary only.</p>
+  </div>
+</div>
+
+<div class="pass">
+  <div class="pass-n">3</div>
+  <div class="pass-b">
+    <h3>Generators and the RL variants <span class="meta">#5–#11</span></h3>
+    <p>One paper per generator, at the depth needed to answer "what is this model actually
+    conditioned on?". He 2022 and Guo 2022 are the two that carry real mechanism; the rest
+    can be read for architecture and task framing.</p>
+  </div>
+</div>
+
+<div class="pass">
+  <div class="pass-n">4</div>
+  <div class="pass-b">
+    <h3>Context, then re-read <span class="meta">#12–#14, then #0 + the code</span></h3>
+    <p>PMO, Augmented Memory and Svensson tell you what REINVENT is <em>compared against</em>
+    and what it lacks — this is where the critical part of a seminar comes from. Then read
+    REINVENT4 a second time, alongside <code>reinvent/runmodes/RL/learning.py</code>, and
+    the paper will finally read as thin rather than confusing.</p>
+  </div>
+</div>
+
+<h2>The reading list</h2>
+
+<div class="card">
+<h3><span class="num">#0</span> REINVENT4 — Loeffler et al. 2024 <span class="tag t-core">target</span></h3>
+<p class="meta">J. Cheminform. 16:20 · 10.1186/s13321-024-00812-5 · read twice (pass 1 and pass 4)</p>
+<p><span class="label">Why</span>It is the talk. Read first to build the map, last to confirm it.</p>
+<p><span class="label">Extract</span>The run-mode taxonomy; the generator table; the scoring-component
+and transform system; the comparison table against REINVENT 2.0 and DrugEx v3; what
+"consolidation" concretely means (five repos → one).</p>
+<p><span class="label">Hard part</span>There isn't one — the difficulty is the opposite: judging
+how much the paper is <em>not</em> saying, and not mistaking a citation for an explanation.
+The honest framing for the audience is that this is a software paper, and that is a
+legitimate and useful kind of paper.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#1</span> Molecular de-novo design through deep RL — Olivecrona et al. 2017 <span class="tag t-core">core</span></h3>
+<p class="meta">J. Cheminform. 9:48 · 10.1186/s13321-017-0235-x · <strong>the single most important paper</strong></p>
+<p><span class="label">Why</span>Contains the only real algorithm in REINVENT, unchanged through v4:
+<code>log P_aug(T) = log P_prior(T) + σ·S(T)</code>, with the agent trained to regress its own
+log-likelihood onto that augmented target.</p>
+<p><span class="label">Extract</span>The derivation of the augmented likelihood; why the loss is
+<code>(log P_aug − log P_agent)²</code> and not a vanilla policy gradient; the role of the frozen
+prior as a regulariser that keeps molecules drug-like; what σ trades off; the three case
+studies (no-sulphur, Celecoxib analogues, DRD2).</p>
+<p><span class="label">Hard part — prepare this carefully</span>The relationship between DAP and
+REINFORCE. It <em>looks</em> like supervised regression onto a target likelihood, and people
+will ask whether it is really RL at all. Being able to state cleanly what the gradient does,
+and why the prior term prevents the collapse that bare reward maximisation produces, is the
+moment the seminar either works or doesn't.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#2</span> REINVENT 2.0 — Blaschke et al. 2020 <span class="tag t-skim">skim</span></h3>
+<p class="meta">JCIM 60(12):5918–5922 · ~5 pages, one sitting</p>
+<p><span class="label">Why</span>Where the vocabulary the v4 config files use was introduced:
+scoring components, transforms, diversity filters, the inception buffer.</p>
+<p><span class="label">Extract</span>Just the terminology and the shape of the scoring framework.
+No method content to mine.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#3</span> Randomized SMILES strings improve generative models — Arús-Pous et al. 2019 <span class="tag t-core">core</span></h3>
+<p class="meta">J. Cheminform. 11:71 · 10.1186/s13321-019-0393-0 · short</p>
+<p><span class="label">Why</span>Explains why the priors are trained on randomized rather than
+canonical SMILES — a decision that propagates into everything downstream.</p>
+<p><span class="label">Hard part</span>The consequence nobody states out loud: once a molecule has
+many valid SMILES strings and the model is trained on all of them, the likelihood of
+<em>one</em> string is no longer the probability of the molecule. That matters for how
+<code>log P_prior</code> in the DAP formula should be read, and it is also the direct cause of
+a practical problem in our own integration — REINVENT4's score cache keys on the raw
+(randomized) string, which is why we run <code>no_cache = True</code> and do canonical-SMILES
+budget accounting ourselves. Good concrete anecdote for the talk.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#5</span> Transformer-based molecular optimization beyond MMPs — He et al. 2022 <span class="tag t-depth">depth</span></h3>
+<p class="meta">J. Cheminform. 14:18 · 10.1186/s13321-022-00599-3</p>
+<p><span class="label">Why</span>This is where the Mol2Mol similarity tiers come from. Training
+pairs are built by Tanimoto similarity rather than by MMP rules, which is precisely why
+<code>.m2m_high</code> and <code>.m2m_medium</code> exist as separate priors.</p>
+<p><span class="label">Extract</span>The three dataset constructions (MMP, Tanimoto-similarity,
+scaffold-matching) and how each shapes what the trained model will do to an input molecule.</p>
+<p><span class="label">Ties to our work</span>Our <code>M2M_PRIOR_CUTOFF = 0.5</code> is a direct
+consequence of this paper. Worth a slide if the audience knows the PMO-Dock benchmark.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#4</span> Molecular optimization by capturing chemist's intuition — He et al. 2021 <span class="tag t-skim">skim</span></h3>
+<p class="meta">J. Cheminform. 13:26 · 10.1186/s13321-021-00497-0</p>
+<p><span class="label">Why</span>The original MMP transformer and Mol2Mol's starting point. Read
+only if you want the seq2seq / Transformer / HierG2G comparison, or the framing of molecular
+optimization as machine translation — which is a nice way to open the Mol2Mol part of the talk.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#6</span> Exhaustive local chemical space exploration — Tibo et al. 2024 <span class="tag t-depth">depth</span></h3>
+<p class="meta">Nat. Commun. 15:7315 · 10.1038/s41467-024-51672-4</p>
+<p><span class="label">Why</span>This is the Mol2Mol prior actually shipped in v4 — a transformer
+regularised by a similarity kernel, trained on ~200 billion molecular pairs.</p>
+<p><span class="label">Hard part</span>The similarity-kernel regularisation: it ties the
+probability of generating a target to its similarity to the source, so that generation
+probability and molecular similarity correlate. Understanding <em>why</em> that is needed —
+a plain generative model has no notion of "have I covered this neighbourhood yet" — is the
+interesting idea in the paper.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#7</span> LibINVENT — Fialková et al. 2022 <span class="tag t-depth">depth</span></h3>
+<p class="meta">JCIM 62(9):2046–2063 · 10.1021/acs.jcim.1c00469</p>
+<p><span class="label">Extract</span>Scaffold-with-attachment-points conditioning; the
+reaction-based filters that constrain decorations to feasible chemistry; why library design
+is a different problem from single-compound design.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#8</span> SMILES-based deep generative scaffold decorator — Arús-Pous et al. 2020 <span class="tag t-skim">skim</span></h3>
+<p class="meta">J. Cheminform. 12:38 · 10.1186/s13321-020-00441-8</p>
+<p><span class="label">Why</span>LibInvent's predecessor, and clearer than LibINVENT itself on the
+core architectural problem: a plain SMILES RNN <em>cannot</em> generate from a scaffold,
+because SMILES is sequential. Read if #7 leaves you unclear on that.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#9</span> Link-INVENT — Guo et al. 2023 <span class="tag t-skim">skim</span></h3>
+<p class="meta">Digital Discovery 2:392–408 · 10.1039/D2DD00115B</p>
+<p><span class="label">Why</span>Completes the generator zoo. Architecture and task framing only
+unless someone asks about PROTACs or fragment linking.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#10</span> Improving de novo design with curriculum learning — Guo et al. 2022 <span class="tag t-depth">depth</span></h3>
+<p class="meta">Nat. Mach. Intell. 4:555–563 · 10.1038/s42256-022-00494-4</p>
+<p><span class="label">Why</span>This is the mechanism behind v4's <code>[[stage]]</code> blocks —
+arguably the closest thing to a "REINVENT 3" method paper, since v3 was never written up.</p>
+<p><span class="label">Extract</span>How objectives of increasing difficulty are staged; what
+triggers advancement between stages; the reported effect on learning speed and output quality.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#11</span> Memory-assisted RL for diverse molecular design — Blaschke et al. 2020 <span class="tag t-depth">depth</span></h3>
+<p class="meta">J. Cheminform. 12:68 · 10.1186/s13321-020-00473-0</p>
+<p><span class="label">Why</span>The diversity filters. The memory unit zeroes the reward for
+molecules whose scaffold bucket is already full.</p>
+<p><span class="label">Hard part worth making explicit</span>A diversity filter <em>changes the
+objective</em> — the reward is no longer a function of the molecule alone but of the molecule
+and everything generated before it. That makes runs non-comparable across filter settings,
+which is exactly why we treat it as an ablation in our own benchmark rather than a default.
+Good example of a design decision with consequences the paper doesn't dwell on.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#12</span> Sample Efficiency Matters (PMO) — Gao et al. 2022 <span class="tag t-context">context</span></h3>
+<p class="meta">NeurIPS D&amp;B · arXiv:2206.12411</p>
+<p><span class="label">Why</span>Not a REINVENT paper, but the reason REINVENT is everyone's
+baseline: PMO found it the most sample-efficient method on average across 23 tasks. Explains
+why a 2017 algorithm is still the thing to beat in 2026 — a genuinely good seminar beat.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#13</span> Augmented Memory — Guo &amp; Schwaller 2024 <span class="tag t-context">context</span></h3>
+<p class="meta">JACS Au 4(6):2160–2172 · 10.1021/jacsau.4c00066 · preprint arXiv:2305.16160</p>
+<p><span class="label">Why</span>What REINVENT's RL loop lacks. Experience replay + SMILES
+augmentation to reuse expensive oracle scores for multiple model updates.</p>
+<p><span class="label">Extract</span>The contrast with REINVENT's inception buffer — both are
+replay, but Augmented Memory reuses each oracle call many times, which is the whole game under
+a fixed budget. Also Selective Memory Purge, for the diversity side effect.</p>
+<p><span class="label">Companion</span>Beam Enumeration (ICLR 2024, arXiv:2309.13957), if there is
+time — probabilistic explainability and self-conditioning on frequent substructures.</p>
+</div>
+
+<div class="card">
+<h3><span class="num">#14</span> Utilizing RL for de novo drug design — Svensson et al. 2024 <span class="tag t-context">context</span></h3>
+<p class="meta">Machine Learning 113:4811–4843 · 10.1007/s10994-024-06519-w</p>
+<p><span class="label">Why</span>The systematic on-policy vs off-policy comparison on this exact
+generator. If anyone asks "why DAP and not PPO / SAC / anything modern?", this is the paper
+with the actual answer rather than a guess.</p>
+<p><span class="label">Extract</span>The finding that updating on low-scoring molecules too helps
+structural diversity; where off-policy replay wins and what it costs in exploration time.</p>
+</div>
+
+<h2>Questions the audience will ask</h2>
+
+<p>Worth having an answer ready for each; most map to a specific paper above.</p>
+
+<ul>
+<li><strong>"Is DAP really reinforcement learning, or just regression?"</strong> → #1. The one to
+rehearse.</li>
+<li><strong>"Why is a 2017 method still the baseline?"</strong> → #12, then #14.</li>
+<li><strong>"What does σ do, and how do you pick it?"</strong> → #1.</li>
+<li><strong>"How is this different from fine-tuning the prior on good molecules?"</strong> → #1 vs
+the transfer-learning run mode in #0.</li>
+<li><strong>"Why five separate generators instead of one conditional model?"</strong> → #8 has the
+honest answer (SMILES is sequential, so scaffold-conditioning needs a different setup).</li>
+<li><strong>"Does the diversity filter make results incomparable?"</strong> → #11. Yes, and worth
+saying so.</li>
+<li><strong>"What would you change?"</strong> → #13, #14. This is where your own integration work
+gives you something nobody else in the room has.</li>
+</ul>
+
+<h2>Report conventions</h2>
+
+<p>
+One HTML file per paper in this directory, named <code>NN-short-name.html</code>, matching the
+numbering above. Each holds: the one-paragraph thesis, the mechanism in detail, the parts worth
+re-deriving on a board, the figures worth showing, and the connection back to our PMO-Dock
+integration where there is one. They are written as we discuss each paper, not up front — the
+point is to capture what came out of working through it, not to re-summarise the abstract.
+</p>
+
+<footer>
+<code>reports/2026-11-05-reinvent4-seminar/</code> — gitignored.
+Full citation list with DOIs: <code>reports/2026-10-30-reinvent4-integration/06-reinvent-lineage-bibliography.md</code>.
+</footer>
+
+</div>
+</body>
+</html>

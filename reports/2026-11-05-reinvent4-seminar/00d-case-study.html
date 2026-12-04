@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case Study — PDK1</title>
+<style>
+:root{
+  --bg:#fbfaf8; --fg:#1a1915; --muted:#6b6862; --rule:#e3dfd8;
+  --card:#ffffff; --accent:#8a4b2a; --accent-soft:#f3e9e2; --warn:#9c3a2e; --warn-soft:#f7e7e4;
+  --good:#2f6b4f; --good-soft:#e6f0ea;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#15161a; --fg:#e8e6e1; --muted:#9a968e; --rule:#2c2e34;
+    --card:#1c1e23; --accent:#d99a6c; --accent-soft:#2a2320; --warn:#e08a7a; --warn-soft:#2e2220;
+    --good:#7fb89a; --good-soft:#1e2824;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15161a; --fg:#e8e6e1; --muted:#9a968e; --rule:#2c2e34;
+  --card:#1c1e23; --accent:#d99a6c; --accent-soft:#2a2320; --warn:#e08a7a; --warn-soft:#2e2220;
+  --good:#7fb89a; --good-soft:#1e2824;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:16px/1.65 ui-serif,Georgia,'Iowan Old Style',serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:860px;margin:0 auto;padding:48px 16px 110px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 .3em;letter-spacing:-.01em}
+h2{font-size:1.22rem;margin:2.6em 0 .5em;padding-bottom:.3em;border-bottom:1px solid var(--rule)}
+h2 .n{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-right:.6em}
+h3{font-size:1.02rem;margin:1.7em 0 .35em}
+.sub{color:var(--muted);font-size:1rem;margin:0 0 2em}
+p{margin:0 0 1em}
+code{font-family:var(--mono);font-size:.87em;background:var(--accent-soft);padding:.1em .35em;border-radius:3px}
+.eq{font-family:var(--mono);font-size:.93rem;text-align:center;margin:1.2em 0;
+  padding:.85em;background:var(--card);border:1px solid var(--rule);border-radius:6px;overflow-x:auto}
+.lede{border-left:3px solid var(--accent);padding:.1em 0 .1em 1.1em;margin:0 0 2em}
+table{width:100%;border-collapse:collapse;margin:1.2em 0;font-size:.89rem;
+  font-family:system-ui,-apple-system,sans-serif}
+th,td{text-align:left;padding:.55em .7em;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+td.num{font-variant-numeric:tabular-nums}
+.say,.trap,.found{border-radius:6px;padding:.8em 1em;margin:1.1em 0;font-size:.94rem}
+.say{background:var(--accent-soft)}
+.trap{background:var(--warn-soft);border-left:3px solid var(--warn)}
+.found{background:var(--good-soft);border-left:3px solid var(--good)}
+.say b,.trap b,.found b{display:block;font-family:system-ui,sans-serif;font-size:.72rem;
+  letter-spacing:.07em;text-transform:uppercase;margin-bottom:.3em}
+.say b{color:var(--accent)} .trap b{color:var(--warn)} .found b{color:var(--good)}
+.term{background:var(--card);border:1px solid var(--rule);border-radius:7px;
+  padding:.85em 1.05em;margin:.7em 0}
+.term h3{margin:0 0 .25em;font-size:.98rem}
+.term p{margin:0;font-size:.93rem}
+ul{margin:0 0 1em;padding-left:1.3em} li{margin:.35em 0}
+ol{margin:0 0 1em;padding-left:1.4em} ol li{margin:.4em 0}
+footer{margin-top:3.5em;padding-top:1.1em;border-top:1px solid var(--rule);
+  color:var(--muted);font-size:.85rem;font-family:system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Case study — PDK1 inhibitors</h1>
+<p class="sub">Section 4 and Figure 5. What the experiment is, what it shows, and what it does not.</p>
+
+<p class="lede">
+The job of this section is to demonstrate the <em>machinery</em> — staged learning, two scoring
+components, an external commercial docking engine, and a transfer-learning handoff — end to end on
+a real target. Judged as a software demonstration it is clean and convincing. Judged as a
+scientific experiment it is thin, and the authors say so themselves with words like
+"hypothetical" and "arbitrarily". Knowing which standard to apply is most of what you need here.
+</p>
+
+<h2><span class="n">1</span> The setup</h2>
+
+<table>
+<thead><tr><th>Element</th><th>Choice</th></tr></thead>
+<tbody>
+<tr><td>Target</td><td>PDK1 (3-phosphoinositide-dependent kinase-1), PDB <strong>2XCH</strong></td></tr>
+<tr><td>Generator</td><td>standard <code>Reinvent</code> prior — de novo RNN</td></tr>
+<tr><td>Run mode</td><td>staged learning (RL), 50 epochs, batch size 128</td></tr>
+<tr><td>Budget</td><td>128 × 50 = <strong>6 400</strong> generated molecules</td></tr>
+<tr><td>Scoring</td><td>two components: docking score + QED</td></tr>
+<tr><td>Docking</td><td>DockStream → LigPrep → Glide, unconstrained</td></tr>
+<tr><td>Hit definition</td><td>docking ≤ −8 kcal/mol <strong>and</strong> QED ≥ 0.7</td></tr>
+</tbody>
+</table>
+
+<p>Two runs are compared, differing only in where the agent starts:</p>
+
+<ol>
+<li><strong>RL</strong> — agent initialised from the general ChEMBL-trained prior.</li>
+<li><strong>TL-RL</strong> — agent first fine-tuned for 10 epochs on 315 known PDK1 actives
+(PubChem assay AID1798002, a congeneric pyridinone series), then the same 50 RL epochs.</li>
+</ol>
+
+<h2><span class="n">2</span> The vocabulary</h2>
+
+<div class="term"><h3>PDK1</h3><p>A kinase in the PI3K/AKT signalling pathway, a long-standing oncology target. Nothing about the method depends on this choice — it is a well-characterised kinase with a good crystal structure.</p></div>
+
+<div class="term"><h3>Hinge interaction / ALA 162</h3><p>Kinases have two lobes joined by a <em>hinge</em> that forms one wall of the ATP pocket. Nearly all ATP-competitive kinase inhibitors hydrogen-bond to the hinge backbone — it is the signature of the class. So "reproduces the hinge interaction with ALA 162" means the generated molecule binds the way a real kinase inhibitor does, not in some arbitrary pose that happens to score well. That is the strongest chemical evidence in this section.</p></div>
+
+<div class="term"><h3>QED</h3><p>Quantitative Estimate of Drug-likeness: one number in [0,1] combining molecular weight, logP, H-bond donors/acceptors, polar surface area, rotatable bonds, aromatic rings and structural alerts. QED ≥ 0.7 is a moderately permissive bar — it excludes obvious junk rather than selecting excellence.</p></div>
+
+<div class="term"><h3>Glide / LigPrep / DockStream</h3><p>Glide is Schrödinger's commercial docking engine; LigPrep is its ligand preparation step (protonation, tautomers, stereoisomers, 3D conformers). DockStream is the wrapper that lets REINVENT call external docking programs as a scoring component. Worth noting on stage: <strong>the oracle here is commercial software</strong>, which matters for reproducibility.</p></div>
+
+<div class="term"><h3>Generic Bemis–Murcko scaffold</h3><p>A Bemis–Murcko scaffold strips all side chains and keeps the ring systems plus the linkers between them. The <em>generic</em> version goes further and abstracts away atom types and bond orders, leaving a bare carbon-skeleton graph. It is a deliberately coarse grouping, so two molecules sharing a generic scaffold are structurally quite similar — which makes a high count of distinct generic scaffolds a meaningful diversity signal.</p></div>
+
+<div class="term"><h3>Congeneric series</h3><p>A set of compounds sharing one scaffold and differing only in substituents — typically what a single med-chem campaign produces. The 315 TL compounds are congeneric pyridinones, i.e. chemically narrow.</p></div>
+
+<h2><span class="n">3</span> The results</h2>
+
+<table>
+<thead><tr><th></th><th class="num">RL</th><th class="num">TL-RL</th></tr></thead>
+<tbody>
+<tr><td>Hits found</td><td class="num">119</td><td class="num">222</td></tr>
+<tr><td>Hit rate (of 6 400)</td><td class="num">1.9 %</td><td class="num">3.5 %</td></tr>
+<tr><td>Hit rate, last 20 epochs</td><td class="num">2.8 %</td><td class="num">—</td></tr>
+<tr><td>Unique generic scaffolds among hits</td><td class="num">103</td><td class="num">176</td></tr>
+<tr><td>Best docking score</td><td class="num">−10.1 kcal/mol</td><td class="num">−10.1 kcal/mol</td></tr>
+</tbody>
+</table>
+
+<p>The headline: transfer learning on known actives makes the subsequent RL run roughly
+<strong>twice as productive</strong>, at the same budget.</p>
+
+<div class="found"><b>The detail that makes this result non-trivial</b>
+The paper notes that the TL compounds "are not closely related to the native pyrazoloquinazoline
+inhibitor" — the TL set is pyridinone-based, the reference ligand is a pyrazoloquinazoline. So TL
+did <strong>not</strong> simply teach the model the answer. The gain comes from learning
+PDK1-relevant chemistry in general, not from memorising the target molecule. If someone asks
+"isn't that just leakage?", this sentence is your answer.</div>
+
+<div class="trap"><b>But note what did NOT improve</b>
+Both runs produce a best pose at <strong>exactly −10.1 kcal/mol</strong>. Transfer learning doubled
+the <em>throughput</em> of acceptable molecules; it did not produce a better best molecule. Worth
+saying out loud, because "TL is twice as good" overstates it. TL buys you yield, not ceiling.</div>
+
+<h3>The chemistry results</h3>
+
+<ul>
+<li><strong>RL:</strong> top hit is a pyrroloquinazoline — strikingly close to the native
+pyrazoloquinazoline core, found without ever being shown it. Predicted to adopt an identical pose
+including the ALA 162 hinge bond and an amide contacting LYS 111.</li>
+<li><strong>TL-RL:</strong> best pose has an imidazole core, same LYS 111 interaction, plus a basic
+nitrogen positioned near ASN 210 and GLU 208 — a plausible new design hypothesis rather than a
+rediscovery.</li>
+<li><strong>The honest caveat the authors include:</strong> the ALA 162 hinge interaction is
+<em>incomplete</em> in the TL-RL pose because of a missing hydrogen-bond donor. Fixable with
+docking constraints, as the earlier study did.</li>
+</ul>
+
+<h2><span class="n">4</span> Figure 5, panel by panel</h2>
+
+<p><strong>(a) Cumulative hits vs epoch.</strong> TL-RL (red) sits above RL (black) throughout and
+the gap widens. Two things to read off it: TL helps from the start, and <em>neither curve has
+flattened by epoch 50</em> — both runs are still finding hits at an increasing rate when the
+budget runs out.</p>
+
+<p><strong>(b) PCA of 2D RDKit descriptors.</strong> Points are hits; the polygons are convex hulls
+of <em>all</em> generated compounds. The hulls overlap heavily, with the RL hull reaching slightly
+further. Read this as "TL did not collapse the model into a narrow corner of chemical space" —
+which is the real worry with transfer learning and the question the panel exists to answer.</p>
+
+<div class="trap"><b>Convex hulls are a weak diversity measure</b>
+A hull is fixed by a handful of extreme points, so one odd molecule can inflate it and a dense,
+well-covered region looks the same as a sparse one. It answers "did TL cause collapse?" (no) but
+cannot support any finer claim about relative diversity.</div>
+
+<p><strong>(c) Unique generic scaffolds, hit vs not-hit, on a log axis.</strong> The small bars are
+the hit-scaffold counts from the text (103 and 176); the large bars are non-hit scaffolds, a few
+thousand in each run. <em>Check the legend colours carefully when you present this</em> — the
+mapping is easy to read backwards, and the log scale visually compresses 103 vs 176 into near
+equality.</p>
+
+<h2><span class="n">5</span> The catch in the diversity claim</h2>
+
+<p>The paper reports 176 unique scaffolds for TL-RL against 103 for RL and calls the diversity
+high. Both statements are true. But the comparison is <strong>confounded by hit count</strong>:
+TL-RL found roughly twice as many hits, and more hits mechanically yield more scaffolds. Normalise:</p>
+
+<div class="eq">RL:&nbsp; 103 / 119 = <strong>0.87</strong> scaffolds per hit<br>
+TL-RL:&nbsp; 176 / 222 = <strong>0.79</strong> scaffolds per hit</div>
+
+<p>So per hit, TL-RL is about <strong>8 % less</strong> scaffold-diverse — a small narrowing, in
+exactly the direction theory predicts when you fine-tune on a congeneric series. The raw count
+goes up while the per-molecule diversity goes slightly down.</p>
+
+<div class="say"><b>Say on stage</b>
+"Both numbers in the paper are correct, and the headline reading is still right — TL did not
+collapse the model. But the diversity comparison is a count, not a rate. Normalise by hits and
+the direction reverses slightly. That is the kind of thing worth checking in any generative-model
+paper, including ours."</div>
+
+<p>Keep the fair framing: 0.79–0.87 scaffolds per hit means <em>most hits have a scaffold nobody
+else has</em>. The diversity genuinely is high in both runs. The criticism is about the
+<em>comparison</em>, not the claim.</p>
+
+<h2><span class="n">6</span> What this demonstrates, and what it does not</h2>
+
+<p><strong>Demonstrated:</strong> the pipeline runs end to end against a commercial docking engine;
+multi-component scoring works; RL productivity rises with epoch; TL before RL measurably improves
+yield; outputs are chemically sensible and recapitulate known binding modes.</p>
+
+<p><strong>Not demonstrated — be ready for all of these:</strong></p>
+
+<ul>
+<li><strong>n = 1.</strong> One run per condition. No seeds, no error bars, no variance estimate.
+119 vs 222 is a single draw from each setting, and RL runs are notoriously variable.</li>
+<li><strong>No prior-sampling baseline.</strong> Nobody sampled 6 400 molecules from the untrained
+prior and counted hits. Without that, the panel-(a) curves cannot tell you how much is RL and how
+much is the prior already being drug-like.</li>
+<li><strong>Arbitrary thresholds.</strong> −8 kcal/mol and QED ≥ 0.7 are the authors' word, not
+mine. Hit counts are sensitive to both.</li>
+<li><strong>Docking is a weak oracle.</strong> These are hits against Glide, not against PDK1.
+Docking scores correlate only loosely with measured affinity, and nothing here was synthesised or
+assayed.</li>
+<li><strong>Unconverged.</strong> "Despite the rather short RL run" — productivity is still rising
+at epoch 50, so this compares two unfinished runs. The gap could widen or close with more budget.</li>
+<li><strong>Convenience-selected TL set.</strong> Chosen as the largest single PubChem assay; the
+authors concede a curated set would be better.</li>
+</ul>
+
+<div class="say"><b>The fair verdict</b>
+"This is a demo, not an experiment, and that is the appropriate thing for a software paper to
+contain. It shows the machine works. It does not establish that TL-then-RL is twice as good in
+general — one run per arm cannot support that, and the authors are careful not to quite claim it."</div>
+
+<h2><span class="n">7</span> Why this matters for our work</h2>
+
+<p>This case study is, almost exactly, a single-seed, unbudgeted version of our PMO-Dock
+<strong>hit</strong> task — which makes it a natural bridge if you want to mention our integration.</p>
+
+<table>
+<thead><tr><th></th><th>REINVENT4 case study</th><th>PMO-Dock</th></tr></thead>
+<tbody>
+<tr><td>Oracle</td><td>Glide (commercial)</td><td>QuickVina via an HTTP service (open)</td></tr>
+<tr><td>Replicates</td><td>1</td><td>seeds 0–9</td></tr>
+<tr><td>Budget</td><td>6 400 generated, uncounted</td><td>fixed 3 000 <em>distinct canonical</em> oracle calls</td></tr>
+<tr><td>Success measure</td><td>threshold hit count</td><td>continuous shaped reward (<code>geam</code>, <code>hit</code>)</td></tr>
+<tr><td>Comparison</td><td>RL vs TL-RL, same method</td><td>five methods, identical budget</td></tr>
+</tbody>
+</table>
+
+<div class="found"><b>A good closing line for this part of the talk</b>
+"Every limitation I just listed — one seed, no budget accounting, an arbitrary threshold, no
+cross-method baseline — is precisely what a benchmark is for. This case study is the experiment
+our benchmark is built to run properly."</div>
+
+<h2><span class="n">8</span> Likely questions</h2>
+
+<ul>
+<li><strong>"Did TL just memorise the known inhibitor?"</strong> No — the TL series is pyridinone,
+the native ligand is a pyrazoloquinazoline, and the paper says so explicitly.</li>
+<li><strong>"Is 1.9 % → 3.5 % significant?"</strong> Unknown. One run per arm. Honest answer:
+the direction is plausible and matches theory, the magnitude is unverified.</li>
+<li><strong>"Why is the best score identical in both runs?"</strong> Probably a ceiling imposed by
+the docking function and the prior's chemistry rather than a coincidence — but it does show TL
+improved yield, not quality.</li>
+<li><strong>"Are these real binders?"</strong> No evidence either way. Nothing was made or tested;
+the top RL hit resembling the native core is suggestive, not proof.</li>
+<li><strong>"Could you reproduce this?"</strong> Not exactly — Glide needs a Schrödinger licence.
+The configurations are in the SI, but the oracle is not free.</li>
+</ul>
+
+<footer>
+Section notes for paper #0 · <code>reports/2026-11-05-reinvent4-seminar/00d-case-study.html</code><br>
+Theory: <code>00c-theory-decoding-and-policy.html</code> · Pre-read: <code>00-pre-read-brief.html</code>
+</footer>
+
+</div>
+</body>
+</html>
