@@ -75,6 +75,21 @@ the one that matters. Note also that `memory_size: 100` is double the SI's 50, w
 never a measured choice, and that the logs show the memory starting empty and seeding
 itself from the model's first batch.
 
+**But these runs barely learn at all, which bounds how much inception could have done.**
+Hit rate by position in the run, averaged over all 36:
+
+| calls | 0–500 | 500–1000 | 1000–1500 | 1500–2000 | 2000–2500 | 2500–3000 |
+|---|---|---|---|---|---|---|
+| hit rate % | 5.96 | 6.48 | 6.23 | 6.56 | 6.72 | 6.44 |
+
+**+0.48 points from the first window to the last**, against a 0.98–1.52 sd across runs
+within each window. The curve is flat. At budget 3000 with batch 32–64 these are only
+~50–90 RL steps, against the SI's 300, and the main paper puts the replay memory's
+dominance of the loss in *longer* runs. A mechanism that works by replaying past high
+scorers has little to replay and few steps to replay it over. The sweep's null and this
+flat trajectory are the same fact seen twice: at this budget the optimiser has not moved
+far enough from the prior for its hyperparameters to matter.
+
 ## What follows
 
 1. **Do not run the spec grid in this shape.** It is the same three axes and spec costs
@@ -87,6 +102,14 @@ itself from the model's first batch.
 3. **If Phase 1 is repeated, change what is varied, not how finely.** Inception on/off
    and `diversity_filter.minscore` are the untested candidates. More seeds would narrow
    the error bars but the axes themselves are flat.
+   **Test inception as a 2-arm ablation, not a 13th grid axis.** Crossing it with the
+   three flat axes would double a null. Two arms at one fixed configuration with 8–10
+   seeds costs 16–20 runs against the grid's 36 and, at the measured within-combination
+   sd of 0.50, resolves a difference of ~0.65 points — where 3 seeds resolves only ~1.3
+   and could not have seen the effect at all. **Budget is the confound**: if the ablation
+   is run at 3000 calls it tests inception in a regime where nothing learns (the flat
+   trajectory above), so a null there is a null about the budget, not about inception.
+   Either pair it with a longer-budget arm or state that limit as the result.
 4. **More seeds are needed before any ranking claim.** 3 seeds at sd 0.50 gives a
    standard error of 0.29 points per combination; separating configurations a point apart
    needs roughly 4× that many.
@@ -96,14 +119,23 @@ itself from the model's first batch.
 ```bash
 python reinvent4/tools/analyze_sweep.py \
   --roots /nfs/dgx/raid/chem/gor/results/reinvent4/hit/2026-12-04-hparam \
-          '/nfs/dgx/raid/chem/gor/results/sweeps/hit-500310/shard-*/reinvent4/hit/2026-12-04-hparam' \
   --target parp1 --budget 3000
 ```
 
-Those paths are the **new** layout (commit `1412afb`); the 12 live result directories
-were migrated from `<date>/<exp-N>/-hparam/` to `<date>-hparam/<exp-N>/` on 2026-12-05,
-verified by md5 over all 288 files. `results/abandoned/500294-partial/` was deliberately
-left in the old layout.
+All twelve combinations now sit under that one root as `exp-0` … `exp-11`, numbered by
+their position in the canonical grid order of `reinvent4/hit/hparams.yaml`. Two moves got
+them there on 2026-12-05, both verified by md5 and both pure directory renames:
+
+- the layout fix (commit `1412afb`), `<date>/<exp-N>/-hparam/` → `<date>-hparam/<exp-N>/`,
+  over all 288 files then present;
+- the consolidation, `sweeps/hit-500310/shard-K/…/exp-0` → `…/2026-12-04-hparam/exp-K`,
+  over all 216 files of array `500310`. Each shard's target index was read from its own
+  `config.json` rather than its name. `sweeps/hit-500310/` is gone, along with 207 empty
+  `tmp/` scratch directories left by `DockingOracle._make_temp_dir`.
+
+Re-scoring after the move returns the same 36 runs and the same table above.
+`results/abandoned/500294-partial/` was deliberately left in the old layout.
+`.../2026-12-04-hparam/README.md` carries the per-combination provenance.
 
 `analyze_sweep.py` reads each run's configuration from the `config.json` the runner wrote
 beside its `history.csv`, so a combination is identified by what it actually ran rather
