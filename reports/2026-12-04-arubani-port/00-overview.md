@@ -160,3 +160,4 @@ speculatively rewritten in a commit about REINVENT4.
 | `03-phase1-hit-sweep-submitted.md` | Phase 1 hit sweep, job `500294` — what was submitted, how it was sized, and the contention number it will produce. **No results in it.** |
 | `04-resource-utilisation.md` | What the sweep jobs actually used (54.5% of reserved CPUs, GPUs at 0%), the two causes, the re-shaped array — and the probe that found **the docking oracle does not reproduce at a fixed seed** |
 | `05-oracle-saturation.md` | The oracle's ceiling measured (~16 calls/s on ~128 cores) and found **almost independent of job shape**; supersedes `04` §3, and corrects an aggregate-throughput error |
+| `06-phase1-hit-sweep-results.md` | **The sweep's results.** 36 runs, 12 combinations x 3 seeds: no configuration is distinguishable from any other (ANOVA F=0.81, p=0.63) |
