@@ -6,6 +6,40 @@ PMO-Dock is a benchmark for **protein-aware molecular optimization**: given a bi
 
 The repo is a **monorepo**. The installable **`benchmark`** package holds shared oracles (QED, SA, docking, similarity), task definitions, and experiment helpers. Four generative methods (`genetic_chemllama`, `genmol`, `saturn`, `genetic_gfn`) live alongside it as runnable research code, each with its own conda environment and `*_runner.py` entrypoints.
 
+## Held-out test leaderboard
+
+The four baselines use hyperparameters selected on validation tasks within each category and frozen for the 14 held-out tasks. Scores are means with 95% bootstrap confidence intervals in brackets. Higher is better within each row. Bold marks the highest reported mean, including ties. [Paper, Figure 3](https://arxiv.org/html/2610.19011v2#S3.F3)
+
+| Category average | GenMol | Genetic-guided GFN | Saturn | ChemLlama |
+| --- | ---: | ---: | ---: | ---: |
+| Hit generation | 0.25 [0.24,0.27] | 0.01 [0.01,0.01] | **0.56** [0.50,0.61] | 0.40 [0.37,0.43] |
+| Lead optimization | 9.57 [9.49,9.67] | 9.01 [8.81,9.23] | **9.91** [9.87,9.94] | 9.90 [9.74,10.21] |
+| Specificity | 2.64 [2.49,2.86] | 2.05 [1.96,2.14] | 3.37 [3.11,3.67] | **4.41** [3.95,4.96] |
+
+<details>
+<summary>Scores for all 14 held-out tasks</summary>
+
+Hit generation reports hit rate. Lead optimization reports the best valid docking score for each starting molecule. Specificity reports the mean top-10 docking margin between TYK2 JH2 and the indicated off-target pocket.
+
+| Held-out task | GenMol | Genetic-guided GFN | Saturn | ChemLlama |
+| --- | ---: | ---: | ---: | ---: |
+| Hit · BRAF | 0.17 [0.16,0.19] | 0.01 [0.01,0.01] | **0.46** [0.36,0.56] | 0.36 [0.30,0.41] |
+| Hit · JAK2 | 0.33 [0.31,0.36] | 0.02 [0.01,0.02] | **0.65** [0.53,0.74] | 0.44 [0.38,0.50] |
+| Lead · 5-HT1B · start 2 | 9.80 [9.80,9.80] | 9.80 [9.80,9.80] | **10.10** [9.90,10.20] | 10.00 [9.80,10.40] |
+| Lead · BRAF · start 0 | **9.30** [9.30,9.30] | **9.30** [9.30,9.30] | **9.30** [9.30,9.30] | **9.30** [9.30,9.30] |
+| Lead · BRAF · start 1 | 10.10 [9.40,10.50] | 9.40 [9.40,9.40] | 9.40 [9.40,9.40] | **10.23** [9.40,10.80] |
+| Lead · BRAF · start 2 | 10.13 [9.80,10.30] | 9.80 [9.80,9.80] | **10.83** [10.60,11.20] | 9.80 [9.80,9.80] |
+| Lead · FA7 · start 2 | **8.50** [8.50,8.50] | **8.50** [8.50,8.50] | **8.50** [8.50,8.50] | **8.50** [8.50,8.50] |
+| Lead · JAK2 · start 0 | 9.83 [9.50,10.20] | 8.20 [7.70,9.20] | 9.63 [9.40,9.80] | **10.27** [9.60,10.60] |
+| Lead · JAK2 · start 1 | 9.97 [9.70,10.10] | 8.60 [8.00,9.80] | 9.30 [9.30,9.30] | **10.87** [10.40,11.30] |
+| Lead · JAK2 · start 2 | 8.93 [8.60,9.60] | 8.60 [8.60,8.60] | 10.13 [9.80,10.70] | **10.20** [9.80,11.00] |
+| Lead · PARP1 · start 2 | 9.60 [8.20,10.30] | 8.87 [8.20,10.20] | **12.03** [11.90,12.30] | 9.97 [8.20,11.70] |
+| Specificity · JAK1 JH2 | 3.45 [3.14,3.79] | 2.28 [2.07,2.47] | 4.47 [3.91,4.88] | **5.21** [3.91,6.70] |
+| Specificity · JAK1 JH1 | 2.40 [1.94,2.91] | 1.90 [1.78,1.97] | 2.85 [2.73,3.05] | **4.31** [4.04,4.65] |
+| Specificity · JAK2 JH1 | 2.06 [1.73,2.26] | 1.96 [1.86,2.04] | 2.80 [2.64,3.08] | **3.72** [3.32,3.94] |
+
+</details>
+
 ## Install
 
 ```bash
