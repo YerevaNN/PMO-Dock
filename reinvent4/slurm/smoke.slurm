@@ -39,6 +39,9 @@ ORACLE_PY="${ORACLE_PY:-$HOME/miniforge3/envs/genmol/bin/python}"
 REINVENT_PY="$SCRATCH_ROOT/envs/reinvent4/bin/python"
 BUDGET="${BUDGET:-300}"
 TARGET="${TARGET:-parp1}"
+# Constraints to score the history against. Defaults to hit.<TARGET>; set it for a
+# spec pilot (spec.6nzp_7uyt) or a lead one (lead.sim_06).
+TASK_NAME="${TASK_NAME:-hit.$TARGET}"
 
 export NUM_CPU_DOCK="${NUM_CPU_DOCK:-2}"
 export MAX_CONCURRENT_DOCKING="${MAX_CONCURRENT_DOCKING:-$(( ${SLURM_CPUS_PER_TASK:-32} / NUM_CPU_DOCK ))}"
@@ -49,7 +52,7 @@ echo "host:    $(hostname)  job: ${SLURM_JOB_ID:-none}"
 echo "oracle:  $ORACLE_PY"
 echo "agent:   $REINVENT_PY"
 echo "out:     $OUT_DIR"
-echo "budget:  $BUDGET   target: $TARGET"
+echo "budget:  $BUDGET   target: $TARGET   task: $TASK_NAME"
 echo "docking: num_cpu=$NUM_CPU_DOCK max_concurrent=$MAX_CONCURRENT_DOCKING"
 
 # --- start the docking service on a free local port -------------------------------------
@@ -94,7 +97,7 @@ START=$(date +%s)
 # Deliberately not under `set -e`: a non-zero exit is itself a smoke-test result, and the
 # history.csv diagnostics below are most interesting exactly when the run did not finish.
 set +e
-"$REINVENT_PY" reinvent4/reinvent_hit_runner.py \
+"$REINVENT_PY" "${RUNNER:-reinvent4/reinvent_hit_runner.py}" \
   --config_file reinvent4/configs/hit.json \
   --oracle_name "$TARGET" \
   --seeds 0 \
@@ -125,7 +128,8 @@ echo
 
 set +e
 "$REINVENT_PY" reinvent4/tools/verify_phase0.py \
-  --run-dir "$RUN_DIR" --budget "$BUDGET" --target "$TARGET" --runner-rc "$RC"
+  --run-dir "$RUN_DIR" --budget "$BUDGET" --target "$TARGET" \
+  --task-name "$TASK_NAME" --runner-rc "$RC"
 VERIFY_RC=$?
 set -e
 

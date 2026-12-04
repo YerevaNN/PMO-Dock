@@ -32,6 +32,9 @@ HISTORY_TO_METRIC = {
     "raw_vina": "docking_score",
     "qed": "qed_score",
     "raw_sa": "sa_score",
+    # present only on spec and lead runs respectively (comp_pmodock adds them conditionally)
+    "raw_vina_antitarget": "antitarget_docking_score",
+    "raw_similarity": "similarity_score",
 }
 
 
@@ -39,7 +42,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run-dir", required=True, help="directory holding history.csv")
     ap.add_argument("--budget", type=int, required=True)
-    ap.add_argument("--target", required=True, help="e.g. parp1 (for the hit constraints)")
+    ap.add_argument("--target", required=True, help="the oracle name, e.g. parp1 or 6nzp_7uyt")
+    ap.add_argument(
+        "--task-name",
+        default=None,
+        help="benchmark task name for the constraints; default hit.<target>. "
+        "Use spec.<target> for a spec pilot, lead.sim_04 / lead.sim_06 for a lead one.",
+    )
     ap.add_argument("--runner-rc", type=int, default=None, help="the runner's exit code")
     args = ap.parse_args(argv)
 
@@ -87,7 +96,8 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     # --- criterion 3: task_metrics.py reads it unmodified ------------------------------
-    missing = [c for c in HISTORY_TO_METRIC if c not in df.columns]
+    always = ["raw_vina", "qed", "raw_sa"]
+    missing = [c for c in always if c not in df.columns]
     check(
         not missing,
         "history carries the property columns the metrics need",
@@ -95,8 +105,18 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     if not missing:
-        constraints = task_name2constraints(f"hit.{args.target}")
         renamed = df.rename(columns=HISTORY_TO_METRIC)
+        task_name = args.task_name or f"hit.{args.target}"
+        constraints = task_name2constraints(task_name)
+        # Only score on properties the history actually carries. A spec run adds
+        # raw_vina_antitarget and a lead run adds raw_similarity, but a pilot may be run
+        # with the hit config against a spec target, and demanding a column the component
+        # never wrote would fail the criterion for the wrong reason.
+        constraints = {k: v for k, v in constraints.items() if k in renamed.columns}
+        if not constraints:
+            check(False, "task_metrics.py computes a hit rate unmodified",
+                  f"no constraint column of {task_name} is present in the history")
+            return 1
         prop_cols = list(constraints)
         try:
             scored = compute_binary_hits(
@@ -107,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             rate = metric_hit_rate(scored, score_col="score", max_calls=args.budget)
             check(True, "task_metrics.py computes a hit rate unmodified", f"{rate:.2f}%")
-            print(f"      (constraints used: {constraints})")
+            print(f"      (task {task_name}, constraints used: {constraints})")
         except Exception as exc:  # noqa: BLE001 - the failure is the result
             check(False, "task_metrics.py computes a hit rate unmodified", repr(exc))
 

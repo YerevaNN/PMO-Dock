@@ -1,14 +1,14 @@
 # REINVENT4 as a fifth PMO-Dock method
 
-**Status:** `blocked` — 2026-12-04, on the Phase 0 smoke run. Method and experiment
-scripts are on branch `reinvent4` (`f2ebe22` == `origin/reinvent4`), not on `main`
-(`cfb537f`). Working tree is clean; nothing is untracked. Environment build and 21/21
-tests stand (SLURM `370266`, `370267`). The Phase 0 smoke job **374914 never ran** — it
-was cancelled in the queue (`Start=None`, `Elapsed=00:00:00`), so no REINVENT4 process
-has ever executed and there are no benchmark numbers and no measured walltime.
+**Status:** `in-progress` — 2026-12-04. **The Phase 0 gate is CLEARED.** REINVENT4 ran
+for the first time on job `500290` (machine `arubani`) and met all five pass criteria.
+Phase 1 is sized and ready but **not submitted** — it needs the user's go-ahead, and the
+lead grid's cost is a decision for them (see `../2026-12-04-arubani-port/`).
 
-**Machine:** `yerevann-cluster` (see `../MACHINES.md`). All job ids below — `370266`,
-`370267`, `370454`, `374914` — are from that cluster's SLURM.
+**Machine:** this investigation now spans two. Job ids `370266`, `370267`, `370454`,
+`374914` are `yerevann-cluster`'s. Job ids `5002xx` are `arubani`'s. Walltime and memory
+numbers do not transfer between them; see `../MACHINES.md`. Work from 2026-12-04 onward
+is on `arubani` and is written up in `../2026-12-04-arubani-port/`.
 
 ## Goal
 
@@ -109,11 +109,12 @@ What it does add, in order of strength:
       `[0.4, 1.0]` nor the benchmark's tier table. The threshold is a run argument,
       `--sim_thresholds`, defaulting to `0.6`. See `02-integration-design.md`.
 - [x] `reinvent4/` committed — 2026-11-08, branch `reinvent4` @ `6f46d83` (not on `main`)
-- [ ] Submit Phase 0 smoke (`reinvent4/slurm/smoke.slurm`) and record the job id here.
-      The 2026-11-04 run `370454` failed. The 2026-11-07 re-run `374914` was **cancelled
-      in the queue and never started** — verified 2026-12-04. Still pending; still the
-      gate for every downstream phase, and still the only source of sizing numbers for
-      `slurm/{hit,lead,spec}.slurm`, which remain at `--time=4-00:00:00` with no `--mem`.
+- [x] **Phase 0 smoke PASSED — job `500290` on `arubani`, 2026-12-04.** All five
+      criteria met: exit 0 through `BudgetExhausted`, exactly 300 history rows (300
+      distinct SMILES), `task_metrics.py` unmodified, checkpoint and summary written,
+      walltime 105 s and peak GPU memory 1361 MiB recorded. Full write-up in
+      `../2026-12-04-arubani-port/01-phase0-smoke-passed.md`. The earlier attempts stand
+      as recorded: `370454` failed, `374914` was cancelled in the queue.
 - [x] 2026-11-08: `scale_configs/` removed from `main` (`36f5c36`). It remains on
       `origin/scale` (`df1f390`), which was not rewritten.
 - [x] 2026-11-08: `genetic_chemalactica` renamed to `genetic_chemllama` on `main` and
@@ -122,23 +123,31 @@ What it does add, in order of strength:
 
 ## Open items added 2026-12-04 (see `09-generator-modes-and-tuning.md`)
 
-- [ ] **σ sweep ranges are wrong.** All three `hparams.yaml` files and
+All four config items below were **fixed on `arubani` on 2026-12-04**, commit `e5731ee`,
+before any sweep ran. Details and reasoning in `../2026-12-04-arubani-port/00-overview.md`.
+
+- [x] **σ sweep ranges are wrong.** All three `hparams.yaml` files and
       `04-experiment-plan.md` justify their σ axis with "saturn's best is 64 on hit".
       `BEST_HPARAMS.md` records σ=256 (hit) and σ=512 (lead, spec). Change hit/spec to
       `[128, 256, 512]` and lead to `[128, 512]`.
-- [ ] **The lead diversity filter is live but unexamined.** The DF axis was dropped from
+- [x] **The lead diversity filter is live but unexamined.** Decided rather than
+      inherited: both lead configs now default to `bucket_size: 1000` (== the lead
+      budget, so the bucket never fills) and `bucket_size: [25, 1000]` is a lead grid
+      axis, so the question is measured. Still reasoned from the code, not measured —
+      the measurement is what the axis is for. The DF axis was dropped from
       `lead/hparams.yaml`, but both lead configs still declare a top-level
       `IdenticalMurckoScaffold` filter with `bucket_size: 25`, which
       `run_staged_learning.py:278` honours. On a 1000 budget with seed-scaffold analogues
       this may zero the training reward after ~25 molecules. Metrics are unaffected
       (`history.csv` is written pre-DF); optimization may not be. Reasoned from the code,
       not measured.
-- [ ] **`temperature` is missing from the lead grid** and is Mol2Mol-only (inert for
+- [x] **`temperature` is missing from the lead grid** and is Mol2Mol-only (inert for
       `Reinvent` and `Libinvent`, which are RNNs). Add it, or swap it for the σ axis.
-- [ ] `configs/lead_m2m.json` sets `randomize_smiles: true`, which upstream forcibly
+- [x] `configs/lead_m2m.json` sets `randomize_smiles: true`, which upstream forcibly
       overrides to `false` for transformers. Set it to `false` to match reality.
-- [ ] **REINVENT4 has no row in `BEST_HPARAMS.md` and no `best.*` config.** Correct for
-      now — nothing has run — but it is what Phase 1 must produce.
+- [ ] **REINVENT4 has no row in `BEST_HPARAMS.md` and no `best.*` config.** Still
+      correct: Phase 0 is a plumbing check, not a tuning run, so nothing is frozen yet.
+      Producing the row is what Phase 1 is for.
 - [ ] `BEST_HPARAMS.md`'s `## Grid → exp index` section is an empty stub, so no `exp-N`
       can be decoded from it.
 - [ ] Merge `reinvent4` into `main` once Phase 0 passes (recommendation in
