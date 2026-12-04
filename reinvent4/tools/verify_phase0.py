@@ -55,7 +55,23 @@ def main(argv: list[str] | None = None) -> int:
     import pandas as pd
 
     from benchmark.metrics.task_metrics import HitRange, compute_binary_hits, metric_hit_rate
-    from benchmark.tasks import task_name2constraints
+    from benchmark.tasks import lead_constraints, task_name2constraints
+
+
+    def constraints_for(task_name: str, target: str) -> dict:
+        """The FULL constraints for a task, docking floor included.
+
+        `task_name2constraints("lead.sim_06")` deliberately returns QED/SA/similarity
+        only -- its own comment says "Tier-only keys ... Call lead_constraints(target,
+        sim) for docking floor". Scoring a lead run with that dict silently omits the
+        per-target docking floor, which is the constraint the task is actually about:
+        the 2026-12-04 lead pilot scored 89.67% under the tier-only keys and 0% with the
+        floor, because not one of its 300 molecules reached parp1's 10.0. A number that
+        wrong is worse than no number.
+        """
+        if task_name.startswith("lead.sim_"):
+            return lead_constraints(target, task_name.rsplit("_", 1)[-1])
+        return task_name2constraints(task_name)
 
     failures: list[str] = []
 
@@ -107,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     if not missing:
         renamed = df.rename(columns=HISTORY_TO_METRIC)
         task_name = args.task_name or f"hit.{args.target}"
-        constraints = task_name2constraints(task_name)
+        constraints = constraints_for(task_name, args.target)
         # Only score on properties the history actually carries. A spec run adds
         # raw_vina_antitarget and a lead run adds raw_similarity, but a pilot may be run
         # with the hit config against a spec target, and demanding a column the component

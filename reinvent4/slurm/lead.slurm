@@ -14,8 +14,19 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=10
+# --mem: peak RSS is 1.75 GiB per run (jobs 500290-500292, all three within 1.6-1.8 GiB
+# and budget-independent). 4 workers x 1.75 x 1.3 = 9.1 GiB; 24G leaves room for the CUDA
+# context and page cache. Set explicitly because DefMemPerCPU here is 4000 MB, so the
+# implicit value is coupled to --cpus-per-task and silently halves if CPUs are trimmed.
+#SBATCH --mem=24G
 #SBATCH --gres=gpu:1
-#SBATCH --time=4-00:00:00
+# Sized from job 500292 (arubani): 145 s for budget 300 on parp1 with Mol2Mol =>
+# 0.483 s/call. Slower per call than the hit RNN (0.350 s) at identical docking cost --
+# the transformer's sampling is the difference. 45 runs x 1000 calls = 483 s/run.
+#   4 workers fully parallel: 12 waves x 483 s = 1.6 h
+#   4 workers no speedup:     45 x 483 s       = 6.0 h
+# 6.0 h x 1.3 = 7.8 h.
+#SBATCH --time=8:00:00
 #SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_lead/%j.out
 #SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_lead/%j.err
 

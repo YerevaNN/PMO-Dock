@@ -76,9 +76,20 @@ and transfers directly.
 
 They do **not** size spec or lead:
 
-- **spec** docks against 6 receptors instead of 1, and the 6nzp antitargets run at
-  **exhaustiveness 8** against parp1's **1**. The docking cost per molecule is therefore
-  not comparable, and docking is what dominates.
+- **spec** docks **4 times per molecule, not 6** — once against the target `6nzp`, and
+  three times against the *single* antitarget named in the task (`7uyt` for
+  `spec.6nzp_7uyt`), with `DEFAULT_ANTITARGET_DOCK_REPEATS = 3` stochastic repeats
+  aggregated by `max` (`docking.py:359` `_predict_antitarget`). Both run at
+  **exhaustiveness 8** against parp1's **1**, so the docking work per molecule is about
+  **32×** hit's, not 48×.
+
+  **Correction, 2026-12-04.** An earlier version of this file said "6 receptors", read
+  off the oracle's `/health` payload, which lists all five members of
+  `ANTITARGET_RECEPTORS` plus `6nzp`. That field is the service's registry of which
+  receptors *are* antitargets — and therefore get exhaustiveness 8 and the 3 repeats —
+  not the set any one run docks against. `comp_pmodock.py:147` parses `6nzp_7uyt` into
+  exactly one protein and one antitarget, and the spec `history.csv` carries exactly one
+  `raw_vina_antitarget` column, which is the direct evidence. Caught by the user.
 - **lead** runs Mol2Mol, a transformer, not the `.reinvent` RNN — different sampling cost
   per molecule and different VRAM — on a 1000 budget.
 

@@ -1,7 +1,9 @@
 # Porting the REINVENT4 work to `arubani`
 
-**Status:** `in-progress` — 2026-12-04. Step 1 (machine adaptation) is done and
-committed. Nothing has been submitted on this machine yet.
+**Status:** `in-progress` — 2026-12-04. Steps 1–4 are done: the machine adaptation, the
+environment, the config fixes, and **Phase 0, which passed**. All three tasks are now
+sized from measurements. **Phase 1 is not submitted** — it needs the user's go-ahead, and
+the lead grid's cost is a decision for them.
 
 **Machine:** `arubani` (see `../MACHINES.md`, row added by this work). Every job id in
 the pre-existing REINVENT4 reports — `370266`, `370267`, `370454`, `374914` — belongs to
@@ -105,17 +107,31 @@ speculatively rewritten in a commit about REINVENT4.
 
 ## Open items
 
-- [ ] **Step 2: environment.** `sbatch reinvent4/slurm/setup.slurm` has not been
-      submitted. No REINVENT4 env exists on `arubani`.
-- [ ] **Step 2: tests.** `reinvent4/slurm/tests.slurm` not submitted. 21/21 passed on
-      `yerevann-cluster` (job `370267`); that says nothing about this machine.
-- [ ] **Step 3: the four config fixes** (σ ranges, the lead `IdenticalMurckoScaffold`
-      filter, `temperature`, `randomize_smiles`) — not started.
-- [ ] **Step 4: Phase 0 smoke.** REINVENT4 has still never run, on any machine. No
-      walltime and no peak-memory number exists anywhere.
-- [ ] `reinvent4/slurm/{hit,lead,spec}.slurm` remain at `--time=4-00:00:00` with **no
-      `--mem`**, which on this machine's `DefMemPerCPU=4000` means 40 G for their
-      `--cpus-per-task=10`. Both are Phase 1's to size, from Phase 0's measurements.
+- [x] **Step 2: environment.** Job `500287`, COMPLETED in 8 m 45 s, `MaxRSS` 10.4 GiB.
+      Env at `/nfs/dgx/raid/chem/gor/envs/reinvent4`: torch 2.5.1+cu124, reinvent 4.5.11,
+      numpy 1.26.4, **rdkit 2026.09.3** (2026.09.1 on `yerevann-cluster` — the pin is
+      `>=2021`, so the machines are not on an identical toolchain).
+- [x] **Step 2: tests.** Job `500288`: **54/54 passed** on `arubani`. Job `500289`
+      re-ran the 16 grid tests verbosely to confirm the 3 schema tests *executed* rather
+      than skipped — that is what verifies `parameters.temperature` and
+      `diversity_filter.bucket_size` survive `ReinventConfig(extra="forbid")`.
+- [x] **Step 3: the four config fixes** — commit `e5731ee`, with
+      `reinvent4/tests/test_hparam_grids.py` pinning them.
+- [x] **Step 4: Phase 0 smoke PASSED** — job `500290`. See `01-phase0-smoke-passed.md`.
+      spec and lead pilots `500291`/`500292` passed the same gate; see `02-sizing-pilots.md`.
+- [x] `reinvent4/slurm/{hit,lead,spec}.slurm` are sized from `500290`–`500292`:
+      20 h / 3.5 d / 8 h and `--mem=24G`. The walltimes assume **no** speedup from the 4
+      workers, because oracle contention at 4 workers is unmeasured and a TIMEOUT loses
+      everything. See `02-sizing-pilots.md`.
+- [ ] **Decision for the user: split `spec.slurm` per antitarget pair?** Five ~13 h jobs
+      backfill far sooner than one 3.5-day reservation and fail independently. Not done —
+      it changes the script's interface.
+- [ ] **Decision for the user: submit Phase 1?** Nothing has been submitted. The lead
+      grid is 48 combinations / 144k oracle calls at 3 seeds, larger than its own Phase 2
+      headline run; `lead/hparams.yaml` carries a screening recipe.
+- [ ] **Oracle contention at `--max_workers 4` is unmeasured.** The pilots ran one
+      worker. Measuring it (one run at 1 worker vs 4, comparing seconds per RL step)
+      would likely cut the hit request from 20 h to nearer 6 h.
 - [ ] **Open Babel is 3.1.0 here**, while `benchmark/docking_oracle/start_oracle.sh`
       asks for 3.1.1 and warns a pin mismatch changes docking scores. 3.1.0 is what every
       existing `arubani` result used, so it is the right choice *here*, but docking
@@ -132,4 +148,6 @@ speculatively rewritten in a commit about REINVENT4.
 
 | File | Contents |
 |---|---|
-| `00-overview.md` | This file |
+| `00-overview.md` | This file: what `arubani` is and what had to change for it |
+| `01-phase0-smoke-passed.md` | Phase 0, job `500290` — the gate, the five criteria, the first numbers REINVENT4 has ever produced |
+| `02-sizing-pilots.md` | hit/spec/lead measured separately (`500290`–`500292`), the sizing applied to the three production scripts, the lead diversity-filter hazard measured at last, and a bug this found in my own verifier |
