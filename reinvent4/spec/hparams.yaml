@@ -5,13 +5,24 @@
 # 3 x 2 x 2 = 12 combinations.
 #
 # Rationale:
-#   sigma      -- REINVENT4 defaults to 128; saturn's best is 64 on hit. Bracket both.
+#   sigma      -- REINVENT4 defaults to 128; BEST_HPARAMS.md records saturn's best as
+#                 sigma=512 on spec. Bracket the REINVENT4 default and saturn's choice,
+#                 with 256 between them. (An earlier version of this file said "saturn's
+#                 best is 64 on hit" -- wrong on both counts for this task -- and used
+#                 [64, 128, 256], which excluded saturn's actual spec optimum entirely.)
 #   batch_size -- the key knob under a tight budget: a smaller batch buys more gradient
 #                 steps per oracle call, which is exactly what REINVENT4 lacks relative
 #                 to saturn's augmentation rounds.
 #   diversity_filter -- Murcko bucketing vs. fingerprint-similarity bucketing.
+#
+# Deliberately absent:
+#   temperature     -- inert for the Reinvent RNN (setup_sampler.py gates it on
+#                      TRANSFORMERS, which .reinvent is not).
+#   sample_strategy -- NEVER a grid axis anywhere: beamsearch is deterministic, so every
+#                      seed would produce identical molecules and the seed spread would
+#                      collapse to zero for this method alone.
 learning_strategy:
-  sigma: [64, 128, 256]
+  sigma: [128, 256, 512]
 
 parameters:
   batch_size: [32, 64]

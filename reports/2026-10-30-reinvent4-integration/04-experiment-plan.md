@@ -18,6 +18,10 @@ sbatch reinvent4/slurm/hit.slurm http://<oracle-host>:5050 \
   --oracle_name parp1 --seeds 0 --max_oracle_calls 300
 ```
 
+On `arubani`, `reinvent4/slurm/smoke.slurm` does this in one self-contained job — it
+starts the oracle on `127.0.0.1` inside its own allocation, so there is no hostname
+coordination and no long-lived oracle job to clean up. Prefer it there.
+
 Pass requires **all** of:
 
 - [ ] job exits 0 (via `BudgetExhausted` → `StageInterruptedControlled`, not a crash)
@@ -38,14 +42,27 @@ One protein (`parp1`) and one antitarget pair (`6nzp_7uyt`), seeds 0–2.
 
 | Grid | Axes | Combos |
 |---|---|---|
-| `hit/hparams.yaml` | σ ∈ {64,128,256} × batch ∈ {32,64} × DF ∈ {Murcko, ScaffoldSimilarity} | 12 |
+| `hit/hparams.yaml` | σ ∈ {128,256,512} × batch ∈ {32,64} × DF ∈ {Murcko, ScaffoldSimilarity} | 12 |
 | `spec/hparams.yaml` | same | 12 |
-| `lead/hparams.yaml` | σ ∈ {64,128} × batch ∈ {32,64} × distance_threshold ∈ {100, 99999} | 8 |
+| `lead/hparams.yaml` | σ ∈ {128,512} × batch ∈ {32,64} × distance_threshold ∈ {100, 99999} × temperature ∈ {0.8,1.0,1.2} × DF bucket_size ∈ {25,1000} | **48** |
+
+**Corrected 2026-12-04** (see `09-generator-modes-and-tuning.md` §3c–§3d and
+`../2026-12-04-arubani-port/00-overview.md`). The σ ranges were `{64,128,256}` and
+`{64,128}`, justified by "saturn's best is 64 on hit", which `BEST_HPARAMS.md` —
+the declared source of truth — contradicts: σ=256 on hit, 512 on lead and spec. The lead
+grid also gained `temperature` (Mol2Mol-only and live, and the lever this task turns on)
+and a `bucket_size` axis making the diversity-filter question measurable.
+
+**The lead grid is now larger than the lead headline run.** 48 combinations × 3 seeds ×
+1000 calls = 144k oracle calls, against Phase 2 lead's 90k. Do not submit it whole before
+Phase 0 produces a per-run walltime. Screen at one seed with `--search_range`, then
+re-run the surviving corner at three. If it still does not fit, cut `temperature` to
+{0.8, 1.2} first.
 
 Reasoning behind the axes:
 
-- **σ** — REINVENT4 defaults to 128; Saturn's best is 64 on hit, 128 on lead. Bracket both
-  and extend upward.
+- **σ** — REINVENT4 defaults to 128; `BEST_HPARAMS.md` records Saturn's best as 256 on
+  hit and 512 on lead and spec. Bracket the REINVENT4 default and Saturn's choice.
 - **batch_size** — the sharpest knob under a tight budget. Smaller batch buys more
   gradient steps per oracle call, which is precisely what REINVENT4 lacks relative to
   Saturn's augmentation rounds. If REINVENT4 closes the gap at batch 32, that is itself a
@@ -55,9 +72,27 @@ Reasoning behind the axes:
 - **distance_threshold** (lead only) — Mol2Mol's distance penalty damps molecules the
   prior finds unlikely, so this governs how far the agent may drift from the seed. `99999`
   effectively disables it.
+- **temperature** (lead only) — live for Mol2Mol and inert for the two RNN priors
+  (`setup_sampler.py` gates it on `TRANSFORMERS`). It trades analogue diversity against
+  staying near the seed, which is the lead task's central tension.
+- **diversity_filter.bucket_size** (lead only) — 25 (the inherited default) vs 1000 (the
+  full lead budget, so the bucket never fills).
 
-No DF axis on lead: with a single seed molecule, scaffold bucketing mostly fires on the
-seed's own scaffold, which is the one we want to keep.
+**On the DF and lead.** The earlier plan dropped the DF *axis* from the lead grid on the
+reasoning that "with a single seed molecule, scaffold bucketing mostly fires on the seed's
+own scaffold, which is the one we want to keep". That reasoning was right and the
+conclusion was wrong: dropping the axis did not drop the filter. Both lead configs still
+declared a top-level `IdenticalMurckoScaffold` with `bucket_size: 25`, which
+`run_staged_learning.py:278` honours, so the hazard stayed live and merely became
+unmeasured. The configs now default to a bucket as large as the budget, and the axis is
+back so the question is answered rather than assumed. `history.csv` is written pre-DF, so
+this was only ever an optimization hazard, never a metrics one — which is exactly why it
+could sit there unnoticed.
+
+**Never a grid axis: `sample_strategy`.** `setup_sampler.py:63` sets the beam width to
+`batch_size` and `beamsearch` is deterministic, so all three seeds of such an arm would
+produce identical molecules and the seed spread would be zero for this method alone.
+Frozen at `multinomial`; `reinvent4/tests/test_hparam_grids.py` enforces it.
 
 Use `--search_range 0 4` to run a slice while debugging.
 

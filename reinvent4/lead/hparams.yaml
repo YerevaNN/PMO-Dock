@@ -1,13 +1,63 @@
 # Phase 1 sweep for REINVENT4 Mol2Mol on lead tasks.
 #
-# Budget is 1000 here, so the batch_size / step-count tradeoff is sharper than on hit.
-# distance_threshold caps how far the agent may drift from the prior in NLL terms --
-# a Mol2Mol-specific lever on how much the similarity constraint is allowed to relax.
-# No diversity_filter axis: with a single seed molecule, scaffold bucketing mostly
-# fires on the seed's own scaffold, which is the one we want to keep.
+# Budget is 1000 here, so the batch_size / step-count tradeoff is sharper than on hit:
+# at batch 64 the whole run gets ~16 gradient steps, at batch 32 ~31.
+#
+# 2 x 2 x 2 x 3 x 2 = 48 combinations.
+#
+# COST WARNING. At 3 seeds that is 144 runs x 1000 oracle calls = 144k calls, which is
+# MORE than the Phase 2 lead headline (90 runs, 90k). No REINVENT4 walltime has ever been
+# measured, so this grid must not be submitted whole before Phase 0 gives a per-run
+# number. Screen with `--search_range` and/or `--seeds 0` first, then re-run the
+# surviving corner at 3 seeds. If it still does not fit, drop `temperature` to
+# [0.8, 1.2] (32 combos) before touching any other axis -- the other four all answer a
+# question this task is specifically about.
+#
+# Rationale:
+#   sigma              -- REINVENT4 defaults to 128; BEST_HPARAMS.md records saturn's
+#                         best as sigma=512 on lead. Bracket exactly those two. (An
+#                         earlier version used [64, 128] on the strength of "saturn's
+#                         best is 64 on hit", which is wrong and which excluded 512.)
+#   batch_size         -- see above; the sharpest knob at this budget.
+#   distance_threshold -- Mol2Mol-specific. Damps molecules the prior finds unlikely in
+#                         NLL terms; 99999 is the upstream default and effectively
+#                         disables it. The model-side analogue of the similarity floor.
+#   temperature        -- Mol2Mol-ONLY and live (setup_sampler.py:62 gates it on
+#                         TRANSFORMERS; .reinvent and .libinvent are RNNs and ignore it).
+#                         It trades analogue diversity against staying near the seed,
+#                         which is the lead task's central tension, so this is the one
+#                         task where it belongs in the grid.
+#   diversity_filter.bucket_size -- the decision recorded in
+#                         reports/2026-10-30-reinvent4-integration/09-generator-modes-and-tuning.md
+#                         SS3d, made measurable instead of asserted. Both lead configs
+#                         declare a top-level IdenticalMurckoScaffold filter, which
+#                         run_staged_learning.py:278 honours, and Mol2Mol analogues
+#                         largely SHARE the seed's Murcko scaffold -- the scaffold we are
+#                         deliberately trying to keep. At the inherited bucket_size 25 the
+#                         run may therefore receive zero training reward after ~25 of its
+#                         1000 molecules. 1000 equals the full lead budget, so the bucket
+#                         can never fill and the filter is inert; 25 is the old behaviour.
+#                         The axis measures the difference rather than assuming it.
+#                         (Metrics are unaffected either way: comp_pmodock.py writes
+#                         history.csv BEFORE the DF touches the score. This degrades
+#                         optimization, not measurement.)
+#
+# Deliberately absent:
+#   sample_strategy -- NEVER a grid axis. setup_sampler.py:63 sets beam width =
+#                      batch_size and beamsearch is deterministic, so all three seeds
+#                      would produce identical molecules. Frozen at multinomial in the
+#                      config. This is the one mode where it is live, which is exactly
+#                      why it is called out here.
+#   sim_thr         -- not a hyperparameter. It selects the prior (.m2m_high at >= 0.5,
+#                      .m2m_medium below) and changes the task. Report per tier; never
+#                      tune over it.
 learning_strategy:
-  sigma: [64, 128]
+  sigma: [128, 512]
 
 parameters:
   batch_size: [32, 64]
   distance_threshold: [100, 99999]
+  temperature: [0.8, 1.0, 1.2]
+
+diversity_filter:
+  bucket_size: [25, 1000]

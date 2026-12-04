@@ -9,11 +9,12 @@
     "prior_file": ".m2m_high",
     "agent_file": ".m2m_high",
     "batch_size": 64,
-    "randomize_smiles": true,
+    "randomize_smiles": false,
     "unique_sequences": true,
     "smiles_file": "seed.smi",
     "sample_strategy": "multinomial",
-    "distance_threshold": 100
+    "distance_threshold": 100,
+    "temperature": 1.0
   },
   "learning_strategy": {
     "type": "dap",
@@ -22,7 +23,7 @@
   },
   "diversity_filter": {
     "type": "IdenticalMurckoScaffold",
-    "bucket_size": 25,
+    "bucket_size": 1000,
     "minscore": 0.4
   },
   "stage": [

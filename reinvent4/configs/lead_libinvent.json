@@ -20,7 +20,7 @@
   },
   "diversity_filter": {
     "type": "IdenticalMurckoScaffold",
-    "bucket_size": 25,
+    "bucket_size": 1000,
     "minscore": 0.4
   },
   "stage": [
