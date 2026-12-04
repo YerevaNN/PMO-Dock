@@ -2,8 +2,10 @@
 
 **Status:** `in-progress` — 2026-12-04. Steps 1–4 are done: the machine adaptation, the
 environment, the config fixes, and **Phase 0, which passed**. All three tasks are now
-sized from measurements. **Phase 1 is not submitted** — it needs the user's go-ahead, and
-the lead grid's cost is a decision for them.
+sized from measurements. **Phase 1 is running for hit** — job `500294`, submitted
+2026-12-04 on the user's go-ahead; see `03-phase1-hit-sweep-submitted.md`. It has produced
+no results yet. spec and lead Phase 1 are still unsubmitted, and the lead grid's cost is
+a decision for the user.
 
 **Machine:** `arubani` (see `../MACHINES.md`, row added by this work). Every job id in
 the pre-existing REINVENT4 reports — `370266`, `370267`, `370454`, `374914` — belongs to
@@ -126,9 +128,13 @@ speculatively rewritten in a commit about REINVENT4.
 - [ ] **Decision for the user: split `spec.slurm` per antitarget pair?** Five ~13 h jobs
       backfill far sooner than one 3.5-day reservation and fail independently. Not done —
       it changes the script's interface.
-- [ ] **Decision for the user: submit Phase 1?** Nothing has been submitted. The lead
-      grid is 48 combinations / 144k oracle calls at 3 seeds, larger than its own Phase 2
-      headline run; `lead/hparams.yaml` carries a screening recipe.
+- [x] **Decision for the user: submit Phase 1?** **hit: yes, job `500294` is running**
+      (12 combinations × 3 seeds on parp1, 108k oracle calls, 16 h requested) via the new
+      self-contained `reinvent4/slurm/hit_sweep.slurm`. See
+      `03-phase1-hit-sweep-submitted.md`.
+- [ ] **Still undecided: Phase 1 for spec and lead.** spec costs 14.7× hit per call. The
+      lead grid is 48 combinations / 144k oracle calls at 3 seeds, larger than its own
+      Phase 2 headline run; `lead/hparams.yaml` carries a screening recipe.
 - [ ] **Oracle contention at `--max_workers 4` is unmeasured.** The pilots ran one
       worker. Measuring it (one run at 1 worker vs 4, comparing seconds per RL step)
       would likely cut the hit request from 20 h to nearer 6 h.
@@ -151,3 +157,4 @@ speculatively rewritten in a commit about REINVENT4.
 | `00-overview.md` | This file: what `arubani` is and what had to change for it |
 | `01-phase0-smoke-passed.md` | Phase 0, job `500290` — the gate, the five criteria, the first numbers REINVENT4 has ever produced |
 | `02-sizing-pilots.md` | hit/spec/lead measured separately (`500290`–`500292`), the sizing applied to the three production scripts, the lead diversity-filter hazard measured at last, and a bug this found in my own verifier |
+| `03-phase1-hit-sweep-submitted.md` | Phase 1 hit sweep, job `500294` — what was submitted, how it was sized, and the contention number it will produce. **No results in it.** |
