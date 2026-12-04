@@ -307,4 +307,10 @@ bound. If only one axis can be added to spec, it is `bucket_size`.
 - [ ] Read the paper SI the user referenced on inception × DF and either confirm or
       correct §4. **Not done — the SI has not been read.** Until then §4 is a mechanism,
       not a citation.
-- [ ] Decide the `bucket_size` / inception arms with the user before Phase 1 submits.
+- [x] Decide the `bucket_size` / inception arms with the user before Phase 1 submits.
+      **Decided 2026-12-04: wait for the SI.** The `bucket_size: [25, 3000]` arm is *not*
+      added to `hit/hparams.yaml` or `spec/hparams.yaml` for now — the grids stay at 12
+      combinations each, sweeping `sigma`, `batch_size` and `diversity_filter.type`. The
+      recommendation above stands as a recommendation; the SI decides whether it is taken.
+      Nothing is blocked by this: the arm can be added later without touching the runner,
+      since `expand_hparams` reads the grid file at launch.
