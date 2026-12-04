@@ -1,4 +1,13 @@
-# Phase 1 hit sweep — submitted and running, job 500294
+# Phase 1 hit sweep — job 500294 (cancelled), then array 500310
+
+**Superseded in part.** Job `500294` ran the whole grid in one allocation and was
+**cancelled at 01:57:34** on the user's instruction, after finishing grid combinations
+0-2 completely, so the remaining nine could run in parallel as a job array. See
+"The relaunch" at the end. Everything above that section describes `500294` and is kept
+because its sizing reasoning and its contention measurement still stand.
+
+## The original submission
+
 
 **Machine:** `arubani` (see `../MACHINES.md`). 2026-12-04.
 
@@ -149,3 +158,47 @@ it is the reason the array sizes tasks at 16 CPUs rather than 32.
   about the others, not a measurement of them.
 - **Whether a 3-seed ranking is stable enough to pick a winner from.** That has to be
   read off the spread in the results, and may well say the answer is "use more seeds".
+
+---
+
+## The relaunch — array `500310`, 2026-12-04
+
+**Why.** `500294` measured four workers buying **1.89×** against one 16-slot oracle: the
+oracle is saturated and CPU-bound, so the only way to go wider is more allocations, each
+with its own oracle and CPUs. Weighed against that, finishing `500294` meant ~4.4 h more
+at a utilisation we had just measured as poor, on a node with 7 of 8 A100s idle.
+
+**What was kept.** `500294` was cancelled after **38,348 of 108,000 oracle calls**, and
+the cancel was not a total loss: **grid combinations 0, 1 and 2 were complete** — 3 seeds
+× 3000 rows each, 9 finished runs. They were left in place at
+`$SCRATCH_ROOT/results/reinvent4/hit/2026-12-04/exp-{0,1,2}/` with a `README.md` recording
+their provenance, and **the array was submitted as `--array=3-11`, not `0-11`**, so they
+are not re-run. They are comparable with the array's runs: same configs, same seeds, same
+budget, same oracle, and `vina_seed` is fixed per run, so the number of workers changes
+walltime and not chemistry.
+
+Combinations 3-11 were incomplete (exp-3 had 1 of 3 seeds finished, exp-4 had 0) and were
+moved to `$SCRATCH_ROOT/results/abandoned/500294-partial/`, so a partial history can never
+be read as a result.
+
+| | |
+|---|---|
+| Array | `500310`, `--array=3-11 --time=3:00:00`, 9 tasks |
+| Each task | 1 grid combination × 3 seeds, own oracle on port `5100+i`, 16 CPUs (**8 docking slots**), 1 GPU, 24 G |
+| Output | `$SCRATCH_ROOT/results/sweeps/hit-500310/shard-{3..11}/` |
+| Running at submission | **8 of 9 concurrently**; `500310_11` held at `QOSMaxCpuPerUserLimit` |
+| Docking slots in flight | 8 × 8 = **64**, against `500294`'s 16 |
+
+**The limit this exposed, which is new and now in `../MACHINES.md`.** The ninth task did
+not queue because the node was full — it queued because QOS `normal` caps **`cpu=128`
+per user** across all running jobs. 8 × 16 = 128. Nothing in `sinfo` shows this, and the
+symptom is a `PENDING` task while the node reports idle CPUs, which looks like scheduler
+unfairness rather than a cap. It bounds every array we will ever submit here:
+**128 / `--cpus-per-task` concurrent tasks**, so 16 CPUs per task is also the choice that
+buys the most parallel docking slots under the cap.
+
+**Expected.** 9 tasks × 9000 calls = 81,000 calls at 64 docking slots in flight. If
+throughput tracks slots, ~4× `500294`'s rate: on the order of **1 h for the eight, then a
+ninth wave**. Not verified — no task has finished. The per-task line
+`per oracle call (3 workers, 8 slots)` printed at the end of each shard is what will
+confirm or refute it, and that is also the number that re-sizes the spec array.

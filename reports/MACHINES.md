@@ -66,6 +66,7 @@ Measured 2026-12-04 with `sinfo`, `scontrol show {partition,node,config}`, `df`,
 | Priority partitions | `priority_a100`, `priority_h100` — `PriorityJobFactor=2000`. This machine's analogue of `premium`: **only when the user says so in advance.** |
 | Forbidden partitions | `all` (spans the dead `h100`, so a job can land nowhere), `h100`, `priority_h100` |
 | CPU-only partition | **none.** A CPU-only job is `--partition=a100` with no `--gres`. |
+| **Per-user QOS cap** | QOS `normal`: **`cpu=128, mem=500G` per user**, across all of that user's running jobs (`sacctmgr show qos`). Measured 2026-12-04 when the 9th task of a 9-task array held at `QOSMaxCpuPerUserLimit` with 8 running. So **8 concurrent jobs of 16 CPUs is the ceiling**, whatever the node has idle, and a wider array simply queues. A QOS `deadline` exists at `Priority=5000` with no TRES cap; nothing is known about who may use it, so do not. |
 | Partition time limits | `MaxTime=UNLIMITED` on every partition; `DefaultTime=1-00:00:00` on `a100`/`h100`, none on `all`/`priority_*`. Still set `--time` — a tight one backfills sooner. |
 | `$HOME` | `/auto/home/$USER`, NFS v4 from `ap.yc2.io`. 916 G, **20 G free (98 %)** — too full for envs or checkouts. |
 | Login-node memory cap | **none.** `memory.max = max`; the shell sees the node's full ~1.0 TB. The reason to use SLURM here is contention, not OOM — `dgx` is shared with other users' jobs. |
@@ -87,6 +88,11 @@ Measured 2026-12-04 with `sinfo`, `scontrol show {partition,node,config}`, `df`,
   share is 32 CPUs and ~126 GB RAM (256 CPUs / 1.0 TB ÷ 8), not 28 CPUs / ~256 GB.
 - **`DefMemPerCPU` is 4000 MB, not 8192.** A script with no `--mem` gets half the memory
   it would have had there for the same `--cpus-per-task`. Set `--mem` explicitly.
+- **A per-user cap of 128 CPUs exists and is not announced anywhere.** It does not appear
+  in `sinfo`, and a job that hits it sits in `PENDING` with reason
+  `QOSMaxCpuPerUserLimit` while the node shows CPUs idle — which reads exactly like the
+  scheduler being unfair rather than like a limit being enforced. It bounds how wide any
+  array can run: 128 / `--cpus-per-task`.
 
 Open Babel here is **3.1.0**, while `benchmark/docking_oracle/start_oracle.sh` asks for
 3.1.1 and warns that a pin mismatch changes docking scores. 3.1.0 is what every existing
