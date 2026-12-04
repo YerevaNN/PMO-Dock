@@ -44,8 +44,8 @@ diagnosis.
    design the run      -> experiment-design skill / experiment-designer
    implement           -> you
    tests               -> test-design skill / test-author
-   cheap checks        -> SLURM on research_cpu (seconds)
-   smoke run           -> SLURM on research, reduced budget
+   cheap checks        -> SLURM, CPU-only shape (seconds)
+   smoke run           -> SLURM with a GPU, reduced budget
    write up            -> reporting skill / reporter
    clean the diff      -> commit-refactor skill / refactorer
    commit              -> you, with the user's go-ahead
@@ -64,11 +64,15 @@ while the dead ends are still fresh.
 
 These hold for every task in this repo, whoever does it:
 
-- **Everything runs through SLURM.** Partitions: `research` (1–7 GPUs), `research8`
-  (full node), `research_cpu` (CPU-only), `premium` only when the user says so in
-  advance. No other partition, ever, including when `research` has a long queue.
-- **All large files under `/mnt/weka/$USER`** — checkouts, envs, checkpoints, results.
-  Never in the repo, never in `$HOME`.
+- **Everything runs through SLURM.** The partition policy is per-machine; read
+  `CLAUDE.md` and `reports/MACHINES.md` for the machine you are on. On `arubani` it is
+  `a100` and nothing else (`priority_a100` only when the user says so in advance; there
+  is no CPU-only partition — drop `--gres` instead). It goes in the
+  `#SBATCH --partition=` line, never an `sbatch --partition=` override, however long the
+  queue.
+- **All large files under the machine's scratch root** — checkouts, envs, checkpoints,
+  results. Never in the repo, never in `$HOME`. On `arubani` that is
+  `/nfs/dgx/raid/chem/$USER`.
 - **Everything done gets reported** in the gitignored `reports/` tree.
 - **Numbers carry provenance** — job id, config, budget — or they are not results.
 - **Unverified is stated as unverified.** Never round "ran but not checked" up to

@@ -38,8 +38,8 @@ enough to OOM-kill the conda solver.
 sbatch reinvent4/slurm/setup.slurm
 ```
 
-This clones `v4.5.11` to `/mnt/weka/$USER/large-assets/reinvent4/src` (code **and**
-priors, ~1.5 GB), creates the conda env at `/mnt/weka/$USER/envs/reinvent4` (python 3.11),
+This clones `v4.5.11` to `$SCRATCH_ROOT/large-assets/reinvent4/src` (code **and**
+priors, ~1.5 GB), creates the conda env at `$SCRATCH_ROOT/envs/reinvent4` (python 3.11),
 installs REINVENT4's dependencies minus three, adds `torchvision` (undeclared upstream),
 installs the `benchmark` package, and verifies that the plugin is discoverable.
 
@@ -52,13 +52,13 @@ The job is idempotent — safe to resubmit after a failure.
 Then, for every run (the `slurm/*.slurm` scripts do this for you):
 
 ```bash
-export PROJECT_ROOT=/home/gsimonyan/PMO-Dock
-export WEKA_ROOT=/mnt/weka/$USER
+export PROJECT_ROOT=$HOME/projects/PMO-Dock
+export SCRATCH_ROOT=/nfs/dgx/raid/chem/$USER   # arubani; see reports/MACHINES.md
 export PYTHONPATH=$PROJECT_ROOT:$PROJECT_ROOT/reinvent4/plugins:$PYTHONPATH
-export REINVENT_PRIOR_BASE=$WEKA_ROOT/large-assets/reinvent4/src/priors
-export OUT_DIR=$WEKA_ROOT/results
+export REINVENT_PRIOR_BASE=$SCRATCH_ROOT/large-assets/reinvent4/src/priors
+export OUT_DIR=$SCRATCH_ROOT/results
 export DOCKING_VINA_URL=http://<oracle-host>:5050
-conda activate $WEKA_ROOT/envs/reinvent4
+conda activate $SCRATCH_ROOT/envs/reinvent4
 ```
 
 **Docking must run through the HTTP service.** The `reinvent4` env has no OpenBabel or

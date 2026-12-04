@@ -30,8 +30,9 @@ Hard rules:
 - Parameterise over a range, not over the two values the benchmark happens to name today.
 
 Run what you write (`PYTHONPATH=$PROJECT_ROOT[:plugins] pytest <path> -q`); if it needs
-a GPU or a heavy env, say so rather than reporting it as passing. Run it through SLURM
-on `research_cpu` if the env is available there.
+a GPU or a heavy env, say so rather than reporting it as passing. Run it through SLURM in the
+machine's CPU-only shape if the env is available there (`--partition=a100` with no
+`--gres` on `arubani`).
 
 Finish by stating **what a green suite still would not prove.** That step is the one
 that would have caught the seeding bug, and it is required, not optional.

@@ -49,7 +49,69 @@ Machine-specific values hardcoded in the repo, which a second machine must adapt
 - `CLAUDE.md` and `.claude/skills/experiment-design/references/slurm-resources.md` encode
   this cluster's partition policy.
 
-## Adding a second machine
+## `arubani`
+
+The second machine. Work dated 2026-12-04 and later says which machine it ran on; where
+a report names none and is dated on or before 2026-12-04, it is `yerevann-cluster`.
+Measured 2026-12-04 with `sinfo`, `scontrol show {partition,node,config}`, `df`, `mount`.
+
+| | |
+|---|---|
+| Short name | `arubani` |
+| Login node | **none** — you log straight into `dgx`, which is also the only compute node. Ubuntu, kernel 5.15.0-1042-nvidia |
+| Scheduler | SLURM 23.11.1, `ClusterName = arubani`, `sched/backfill`, `select/cons_tres` (`CR_CPU_MEMORY`), `DefMemPerCPU = 4000` MB, `MaxArraySize = 1001` |
+| GPU nodes | `dgx` — 8× A100-SXM4-**40 GB**, 256 logical CPUs (2 sockets × 64 cores × 2 threads), 1,031,846 MB (~1.0 TB) RAM |
+| Other nodes | `h100` — 8× H100, 224 CPUs, 2.0 TB. **`DOWN+DRAIN+NOT_RESPONDING` since 2026-08-14** (`Reason=before moving to cluster`). Treat as absent. |
+| Allowed partitions | `a100` (default, `dgx` only). It is the **only** usable partition while `h100` is down. |
+| Priority partitions | `priority_a100`, `priority_h100` — `PriorityJobFactor=2000`. This machine's analogue of `premium`: **only when the user says so in advance.** |
+| Forbidden partitions | `all` (spans the dead `h100`, so a job can land nowhere), `h100`, `priority_h100` |
+| CPU-only partition | **none.** A CPU-only job is `--partition=a100` with no `--gres`. |
+| Partition time limits | `MaxTime=UNLIMITED` on every partition; `DefaultTime=1-00:00:00` on `a100`/`h100`, none on `all`/`priority_*`. Still set `--time` — a tight one backfills sooner. |
+| `$HOME` | `/auto/home/$USER`, NFS v4 from `ap.yc2.io`. 916 G, **20 G free (98 %)** — too full for envs or checkouts. |
+| Login-node memory cap | **none.** `memory.max = max`; the shell sees the node's full ~1.0 TB. The reason to use SLURM here is contention, not OOM — `dgx` is shared with other users' jobs. |
+| Scratch / large files | `/raid` — node-local ext4 RAID on `dgx`, 14 T, **767 G free (95 %)**. Exported to the rest of the cluster as `/nfs/dgx/raid`. **Not** a shared filesystem: it is one node's disk, reachable from elsewhere over NFS. |
+| User scratch root | `/nfs/dgx/raid/chem/$USER` (= `/raid/chem/$USER` on `dgx` itself). Scripts use the `/nfs/dgx/...` form so they work from either node. |
+| `/mnt/weka` | Mounted (WekaFS `YSU-CLUSTER-FS1`, 410 T, 14 T free) and **readable**, but `/mnt/weka/gor` does not exist and this account cannot create it. Not usable for results here. `/mnt/weka/shared-cache/miniforge3` is readable. |
+| Repo checkout | `/auto/home/gor/projects/PMO-Dock` |
+| Conda root | `/auto/home/$USER/miniforge3` (the user's own; `/mnt/weka/shared-cache/miniforge3` also resolves but holds other people's envs) |
+| Oracle env | `/auto/home/gor/miniforge3/envs/genmol` — flask 3.1.2, rdkit 2023.09.5, **Open Babel 3.1.0**, qvina02 from `benchmark/docking_oracle/docking_grids/`. Every docking number produced on this machine came from it. |
+| Conda envs (planned) | `/nfs/dgx/raid/chem/gor/envs/reinvent4` |
+| Upstream checkouts, priors | `/nfs/dgx/raid/chem/gor/large-assets/` |
+| Results | `/nfs/dgx/raid/chem/gor/results/` |
+| SLURM logs | `/nfs/dgx/raid/chem/gor/results/slurm_logs/<job-name>/<jobid>.{out,err}` |
+
+**Two things differ from `yerevann-cluster` in ways that silently change numbers:**
+
+- **A100 40 GB, not H100 80 GB.** The packing ceiling in
+  `.claude/skills/experiment-design/references/slurm-resources.md` halves. Per-GPU fair
+  share is 32 CPUs and ~126 GB RAM (256 CPUs / 1.0 TB ÷ 8), not 28 CPUs / ~256 GB.
+- **`DefMemPerCPU` is 4000 MB, not 8192.** A script with no `--mem` gets half the memory
+  it would have had there for the same `--cpus-per-task`. Set `--mem` explicitly.
+
+Open Babel here is **3.1.0**, while `benchmark/docking_oracle/start_oracle.sh` asks for
+3.1.1 and warns that a pin mismatch changes docking scores. 3.1.0 is what every existing
+result on this machine used, so it is the consistent choice *here*; docking scores from
+`arubani` are **not** comparable molecule-for-molecule with scores from
+`yerevann-cluster`. Not measured — read off the two scripts and the installed binary.
+
+Machine-specific values hardcoded in the repo, from the `arubani` side:
+
+- `reinvent4/slurm/*.slurm` — adapted 2026-12-04: `--partition=a100`,
+  `--output=/nfs/dgx/raid/chem/%u/results/slurm_logs/...` (`%u`, so no username is baked
+  in), `PROJECT_ROOT` defaults to `$HOME/projects/PMO-Dock`, `WEKA_ROOT` renamed to
+  `SCRATCH_ROOT` (it honours `WEKA_ROOT` as a fallback, so the other cluster's scripts
+  and exports keep working), `CONDA_SH` defaults to `$HOME/miniforge3`.
+- `reinvent4/slurm/smoke.slurm` — `ORACLE_PY` now defaults to
+  `$HOME/miniforge3/envs/genmol/bin/python`.
+- `saturn/{hit/configs/hit_best.json, lead/config/lead_best.json, spec/spec_best.json}` —
+  logging paths point at `/auto/home/gor/projects/Even-More-PMO/...`. That is this
+  machine's predecessor repo, so the paths resolve here; they are still stale. Log
+  destinations only.
+- `benchmark/slurm/run_tests.slurm`, `genetic_chemllama/slurm/*.slurm` — still carry
+  `--partition=research`/`research_cpu` and `/mnt/weka/gsimonyan/...` log paths. **Not
+  adapted**; they will fail here. Fix when first needed, not speculatively.
+
+## Adding a machine
 
 1. Add a row above with its short name and the same fields.
 2. Adapt `CLAUDE.md` (partition policy, paths) and

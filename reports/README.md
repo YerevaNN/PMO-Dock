@@ -59,22 +59,28 @@ someone should read them.
 ## Where large things live
 
 Nothing big goes in `reports/`. Checkouts, model checkpoints, conda envs and raw results
-live under `/mnt/weka/$USER`:
+live under the machine's scratch root — `$SCRATCH` below, which is
+`/nfs/dgx/raid/chem/$USER` on `arubani` and `/mnt/weka/$USER` on `yerevann-cluster`
+(`MACHINES.md` has both):
 
 | What | Path |
 |---|---|
-| Experiment results | `/mnt/weka/gsimonyan/results/<method>/...` |
-| SLURM logs | `/mnt/weka/gsimonyan/results/slurm_logs/<job-name>/<jobid>.{out,err}` |
-| Upstream checkouts, priors | `/mnt/weka/gsimonyan/large-assets/<project>/` |
-| Conda envs | `/mnt/weka/gsimonyan/envs/<name>` |
+| Experiment results | `$SCRATCH/results/<method>/...` |
+| SLURM logs | `$SCRATCH/results/slurm_logs/<job-name>/<jobid>.{out,err}` |
+| Upstream checkouts, priors | `$SCRATCH/large-assets/<project>/` |
+| Conda envs | `$SCRATCH/envs/<name>` |
 
-Reports point at those paths; they never hold copies.
+Reports point at those paths **expanded in full**, with the machine named; they never
+hold copies.
 
 ## Running things
 
-Everything goes through SLURM — no long-running work on the login node. Login shells here
-are cgroup-capped at 4 GiB, which is enough to OOM-kill a conda solve. Submission scripts
-live beside the code they run, e.g. `reinvent4/slurm/*.slurm`.
+Everything goes through SLURM. *Why* differs by machine and is worth knowing: on
+`yerevann-cluster` the login node is cgroup-capped at 4 GiB and will OOM-kill a conda
+solve; on `arubani` there is no login node at all — you are on `dgx`, the compute node,
+uncapped, sharing it with other users' jobs. Neither is a reason to run heavy work
+outside the scheduler. Submission scripts live beside the code they run, e.g.
+`reinvent4/slurm/*.slurm`.
 
 ## Index
 
@@ -83,22 +89,19 @@ live beside the code they run, e.g. `reinvent4/slurm/*.slurm`.
 | `2026-10-30-reinvent4-integration/` | Adding REINVENT4 as a fifth benchmark method | blocked (Phase 0 smoke) |
 | `2026-11-07-claude-agent-system/` | Skills and agents under `.claude/` for reporting, SLURM design, testing, refactoring | done |
 | `2026-11-05-reinvent4-seminar/` | Reading plan + per-paper notes for a seminar on REINVENT4 | in-progress |
+| `2026-12-04-arubani-port/` | Porting the REINVENT4 work to the `arubani` machine | in-progress |
 
 That directory's `06-reinvent-lineage-bibliography.md` is the reading list for the whole
 REINVENT line (v1-v4, every prior, every RL variant), with DOIs.
 
 ## SLURM partitions
 
-Only these, chosen by the job's resource shape:
+**Per-machine.** `MACHINES.md` carries the allowed and forbidden partitions for each
+one, and `CLAUDE.md` restates the policy for the machine this checkout is on. They do
+not transfer: `arubani` has `a100` and nothing else, `yerevann-cluster` has
+`research`/`research8`/`research_cpu`.
 
-| Partition | For |
-|---|---|
-| `research` | regular GPU jobs (one or a few GPUs) |
-| `research8` | jobs that need a full 8-GPU node |
-| `research_cpu` | CPU-only jobs |
-| `premium` | deadlines or other extraordinary situations, **only when the user says so in advance** |
-
-No other partition, including `rtx`, `all`, `defq` and `students` — even when one is idle
-and `research` has a day-long queue. The partition belongs in the `#SBATCH --partition=`
-line of the script, never in an `sbatch --partition=` override. A long queue is something
-to report and wait out, not to route around.
+What is the same everywhere: the partition belongs in the `#SBATCH --partition=` line of
+the script, never in an `sbatch --partition=` override; a partition not on the machine's
+allowed list is not used even when it is idle and the allowed one has a day-long queue;
+and a long queue is something to report and wait out, not to route around.

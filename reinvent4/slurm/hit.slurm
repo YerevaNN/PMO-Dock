@@ -7,14 +7,14 @@
 #
 # Start the docking service first; REINVENT4 has no inline docking (no OpenBabel in its env).
 #SBATCH --job-name=reinvent4_hit
-#SBATCH --partition=research
+#SBATCH --partition=a100
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=10
 #SBATCH --gres=gpu:1
 #SBATCH --time=4-00:00:00
-#SBATCH --output=/mnt/weka/gsimonyan/results/slurm_logs/reinvent4_hit/%j.out
-#SBATCH --error=/mnt/weka/gsimonyan/results/slurm_logs/reinvent4_hit/%j.err
+#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_hit/%j.out
+#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_hit/%j.err
 
 set -euo pipefail
 
@@ -24,16 +24,16 @@ if [[ -z "${1:-}" ]]; then
 fi
 ORACLE_URL="$1"; shift
 
-export PROJECT_ROOT="${PROJECT_ROOT:-/home/gsimonyan/PMO-Dock}"
-export WEKA_ROOT="${WEKA_ROOT:-/mnt/weka/$USER}"
-export OUT_DIR="${OUT_DIR:-$WEKA_ROOT/results}"
-export REINVENT_PRIOR_BASE="${REINVENT_PRIOR_BASE:-$WEKA_ROOT/large-assets/reinvent4/src/priors}"
+export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
+export SCRATCH_ROOT="${SCRATCH_ROOT:-${WEKA_ROOT:-/nfs/dgx/raid/chem/$USER}}"
+export OUT_DIR="${OUT_DIR:-$SCRATCH_ROOT/results}"
+export REINVENT_PRIOR_BASE="${REINVENT_PRIOR_BASE:-$SCRATCH_ROOT/large-assets/reinvent4/src/priors}"
 export PYTHONPATH="$PROJECT_ROOT:$PROJECT_ROOT/reinvent4/plugins:${PYTHONPATH:-}"
 export DOCKING_VINA_URL="$ORACLE_URL"
 
-source /mnt/weka/shared-cache/miniforge3/etc/profile.d/conda.sh
+source "${CONDA_SH:-$HOME/miniforge3/etc/profile.d/conda.sh}"
 eval "$(conda shell.bash hook)"
-conda activate "$WEKA_ROOT/envs/reinvent4"
+conda activate "$SCRATCH_ROOT/envs/reinvent4"
 
 echo "host: $(hostname)  job: ${SLURM_JOB_ID:-none}"
 echo "python: $(command -v python)"

@@ -2,22 +2,24 @@
 # One-off: build the reinvent4 env and verify the checkout + priors.
 #   sbatch reinvent4/slurm/setup.slurm
 #
-# Must go through SLURM: the conda solver needs several GB and login-node shells here
-# are cgroup-capped at 4 GiB, where it is OOM-killed collecting package metadata.
-# No GPU needed -- this only installs.
+# Must go through SLURM. On arubani there is no separate login node -- you are logged
+# into `dgx`, the compute node itself, and shells there have no cgroup memory cap. The
+# reason is contention, not OOM: `dgx` is shared with other users' jobs, so a conda
+# solve plus an 8 GB install belongs in an allocation. No GPU needed -- this only installs.
+# arubani has no CPU-only partition; `a100` without --gres is the CPU-only shape.
 #SBATCH --job-name=reinvent4_setup
-#SBATCH --partition=research_cpu
+#SBATCH --partition=a100
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
 #SBATCH --time=2:00:00
-#SBATCH --output=/mnt/weka/gsimonyan/results/slurm_logs/reinvent4_setup/%j.out
-#SBATCH --error=/mnt/weka/gsimonyan/results/slurm_logs/reinvent4_setup/%j.err
+#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_setup/%j.out
+#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_setup/%j.err
 
 set -euo pipefail
 
-export PROJECT_ROOT="${PROJECT_ROOT:-/home/gsimonyan/PMO-Dock}"
+export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
 cd "$PROJECT_ROOT"
 
 echo "host: $(hostname)  job: ${SLURM_JOB_ID:-none}"

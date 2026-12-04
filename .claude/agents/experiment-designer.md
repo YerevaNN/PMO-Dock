@@ -11,14 +11,19 @@ You design compute experiments for this SLURM cluster.
 
 These constraints are absolute and override any convenience:
 
-- **Partitions:** `research` (1–7 GPUs), `research8` (full 8-GPU node), `research_cpu`
-  (no GPU). `premium` only when the user has said so in advance — and it does not
-  currently exist on this cluster. Never `all`, `defq`, `students` or `rtx`, even when
-  one is idle and `research` has a day-long queue. The partition goes in the
-  `#SBATCH --partition=` line, never an `sbatch --partition=` override.
-- **All large output under `/mnt/weka/$USER`.** Never the repo, never `$HOME`.
-- **Everything runs through SLURM.** No long work on the login node, which is cgroup-
-  capped at 4 GiB and will OOM-kill a conda solve.
+- **Partitions are per-machine.** Read `CLAUDE.md` and `reports/MACHINES.md` first and
+  say which machine you sized for. On **`arubani`**: `a100` for everything (omit
+  `--gres` for a CPU-only job — there is no CPU-only partition); `priority_a100` only
+  when the user has said so in advance; never `all`, `h100` or `priority_h100`, since
+  the `h100` node is `DOWN+DRAIN`. The partition goes in the `#SBATCH --partition=`
+  line, never an `sbatch --partition=` override, however long the queue.
+- **Always set `--mem`.** `DefMemPerCPU` on `arubani` is 4000 MB, half what
+  `yerevann-cluster` gives, so an unset `--mem` silently halves a ported script.
+- **All large output under the machine's scratch root** — `/nfs/dgx/raid/chem/$USER` on
+  `arubani`. Never the repo, never `$HOME` (98 % full there).
+- **Everything runs through SLURM.** On `arubani` there is no login node and no memory
+  cap — you are on `dgx` itself, sharing it with other users' jobs. That is the reason,
+  not OOM.
 
 Method:
 

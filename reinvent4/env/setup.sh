@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Set up the reinvent4 environment and fetch the priors.
 #
-# Run this through SLURM, not on the login node:
+# Run this through SLURM, not in your shell:
 #     sbatch reinvent4/slurm/setup.slurm
-# The conda solver needs several GB of RAM and login-node shells here are cgroup-capped
-# at 4 GiB, where it gets OOM-killed during "Collecting package metadata".
+# On arubani there is no separate login node -- `dgx` is both -- and no cgroup memory
+# cap, so this will not OOM; it goes through SLURM because `dgx` is shared.
 #
-# Everything large lives under /mnt/weka/$USER:
-#   checkout + priors  ->  $WEKA_ROOT/large-assets/reinvent4/src   (~1.5 GB)
-#   conda env          ->  $WEKA_ROOT/envs/reinvent4               (~8 GB with torch)
+# Everything large lives under $SCRATCH_ROOT (/nfs/dgx/raid/chem/$USER on arubani;
+# $HOME there is 98% full and /mnt/weka/$USER is not creatable by this account):
+#   checkout + priors  ->  $SCRATCH_ROOT/large-assets/reinvent4/src   (~1.5 GB)
+#   conda env          ->  $SCRATCH_ROOT/envs/reinvent4               (~8 GB with torch)
 #
 # REINVENT4 is pinned to tag v4.5.11 for two reasons:
 #   1. v4.5.11 still ships every prior in-repo (reinvent, libinvent, linkinvent and all
@@ -18,14 +19,15 @@
 #      benchmark package. HEAD pins torch==2.12.0, numpy>=2 and pandas>=3.
 #
 # Docking runs through the HTTP oracle service, so OpenBabel and QuickVina are NOT
-# installed here -- they stay in the vina-oracle / cheml env behind start_oracle.sh.
+# installed here -- they stay in the oracle env behind start_oracle.sh
+# ($HOME/miniforge3/envs/genmol on arubani).
 set -euo pipefail
 
 REINVENT_TAG="${REINVENT_TAG:-v4.5.11}"
 PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-WEKA_ROOT="${WEKA_ROOT:-/mnt/weka/$USER}"
-SRC_DIR="${REINVENT4_SRC:-$WEKA_ROOT/large-assets/reinvent4/src}"
-ENV_PREFIX="${REINVENT4_ENV:-$WEKA_ROOT/envs/reinvent4}"
+SCRATCH_ROOT="${SCRATCH_ROOT:-${WEKA_ROOT:-/nfs/dgx/raid/chem/$USER}}"
+SRC_DIR="${REINVENT4_SRC:-$SCRATCH_ROOT/large-assets/reinvent4/src}"
+ENV_PREFIX="${REINVENT4_ENV:-$SCRATCH_ROOT/envs/reinvent4}"
 # The checkout already holds the priors; no copy, no symlink farm.
 PRIOR_DIR="${REINVENT_PRIOR_BASE:-$SRC_DIR/priors}"
 
@@ -55,7 +57,7 @@ done
 [ "$missing" -eq 0 ] || { echo "Priors incomplete; is the checkout at $REINVENT_TAG?"; exit 1; }
 echo "==> all 8 required priors present"
 
-source /mnt/weka/shared-cache/miniforge3/etc/profile.d/conda.sh
+source "${CONDA_SH:-$HOME/miniforge3/etc/profile.d/conda.sh}"
 eval "$(conda shell.bash hook)"
 
 if [ ! -d "$ENV_PREFIX" ]; then
@@ -69,8 +71,7 @@ echo "==> python: $(command -v python) ($(python -V 2>&1))"
 
 # rdkit's pip wheel links against libXrender/libXext, which reinvent.runmodes pulls in via
 # rdkit.Chem.Draw (runmodes/utils/image.py). Some nodes have them system-wide and some do
-# not -- the login node does not, gpu03 does -- so install them into the env rather than
-# depending on which node a job lands on.
+# not -- so install them into the env rather than depending on which node a job lands on.
 echo "==> installing X11 libraries rdkit.Chem.Draw links against"
 conda install -y -p "$ENV_PREFIX" -c conda-forge xorg-libxrender xorg-libxext
 

@@ -1,47 +1,63 @@
-# Cluster reference
+# Cluster reference — `arubani`
 
-Measured 2026-11-07 with `sinfo`, `scontrol show node`, `scontrol show partition`.
+Measured 2026-12-04 with `sinfo`, `scontrol show {node,partition,config}`, `df`, `mount`.
 Re-check with those commands if anything here looks stale.
+
+**This file describes one machine.** `reports/MACHINES.md` is the index of all of them;
+the same file on `yerevann-cluster` says H100/80 GB and `research`/`research8`, and none
+of those numbers transfer. Confirm which machine you are on before sizing anything.
 
 ## Hardware
 
-Nodes `gpu01`–`gpu09`, all identical:
+One usable node, `dgx`:
 
 | Resource | Per node | Fair share per GPU (÷8) |
 |---|---|---|
-| GPUs | 8 × NVIDIA H100, 80 GB each | 1 |
-| CPUs | 224 logical (2 sockets × 56 cores × 2 threads) | 28 |
-| RAM | 2,063,857 MB (~2.0 TB) | ~256 GB |
-| Local scratch | `TmpDisk=0` — none; use `/mnt/weka/$USER` | — |
+| GPUs | 8 × NVIDIA A100-SXM4, **40 GB** each | 1 |
+| CPUs | 256 logical (2 sockets × 64 cores × 2 threads) | 32 |
+| RAM | 1,031,846 MB (~1.0 TB) | ~126 GB |
+| Local scratch | `TmpDisk=0` in SLURM, but `/raid` is a real 14 T node-local RAID (767 G free) | — |
 
-Nodes also advertise `cpuonly:96`, a GRES for CPU-only scheduling.
+A second node, `h100` (8 × H100, 224 CPUs, 2.0 TB), has been
+`DOWN+DRAIN+NOT_RESPONDING` since 2026-08-14. Size nothing against it.
 
-**Implication for sizing:** if a GPU job asks for much more than ~28 CPUs or ~256 GB per
-GPU, it is claiming more than its share of the node and will block other jobs (including
-your own later submissions) from the remaining 7 cards.
+**Implication for sizing:** a GPU job asking for much more than ~32 CPUs or ~126 GB per
+GPU is claiming more than its share and will block the node's other 7 cards. The VRAM
+ceiling is **40 GB, half what `yerevann-cluster` offers** — a packing plan carried over
+from there is wrong by 2×.
+
+`dgx` is also the host you log into. There is no separate login node and no cgroup
+memory cap on login shells (`memory.max = max`), so nothing stops you running a solve or
+a training loop in your shell. Do not: the node is shared, and other users' jobs are
+scheduled against CPUs you would be taking outside SLURM's accounting.
 
 ## Partitions
 
 | Partition | Nodes | MaxTime | DefaultTime | Use |
 |---|---|---|---|---|
-| `research` | gpu01–08 | 15-00:00:00 | 04:00:00 | 1–7 GPUs |
-| `research8` | gpu01–09 | 15-00:00:00 | 04:00:00 | full 8-GPU node |
-| `research_cpu` | gpu01–09 | 15-00:00:00 | 04:00:00 | CPU-only |
-| `premium` | — | — | — | **does not currently exist**; only on explicit instruction |
+| `a100` | `dgx` | UNLIMITED | 1-00:00:00 | **everything** — GPU and CPU-only alike |
+| `priority_a100` | `dgx` | UNLIMITED | none | `PriorityJobFactor=2000`. This machine's `premium`: **only on explicit instruction** |
+| `h100` | `h100` | UNLIMITED | 1-00:00:00 | node is down; unusable |
+| `priority_h100` | `h100` | UNLIMITED | none | node is down; unusable |
+| `all` | both | UNLIMITED | none | **avoid** — spans the dead `h100`, so a job can be placed where it will never start |
 
-Off-limits, listed so they are recognised and avoided: `all`, `defq`, `students`, `rtx`.
-`rtx` is a single RTX A6000 node with a 4h limit and has rejected jobs from this account
-before (`PartitionConfig`).
+There is **no CPU-only partition** here. A CPU-only job is `--partition=a100` with no
+`--gres`; it consumes no GPU and does not block one.
 
 ### Partition settings that bite silently
 
-| Setting | Value on `research` | Consequence |
+| Setting | Value | Consequence |
 |---|---|---|
-| `DefaultTime` | `04:00:00` | A script with no `--time` gets 4h and is killed at 4h01m. Always set it. |
-| `DefMemPerCPU` | `8192` MB | **A script with no `--mem` gets `8192 x cpus-per-task`.** Memory is silently coupled to the CPU count, so trimming CPUs to improve backfill also trims memory and can OOM a job that was fine before. Set `--mem` explicitly and the coupling goes away. |
-| `TRESBillingWeights` | `CPU=1,GRES/gpu:h100=28` | A 1-GPU job is billed 28 CPU-equivalents **whatever its CPU count**, so CPUs 1–28 on that job are free in billing terms. Asking for more than ~28 per GPU still hurts — not through billing, but because the job needs a bigger hole to start and it blocks the node's other 7 cards. |
+| `DefaultTime` on `a100` | `1-00:00:00` | No `--time` gets you 1 day, then a kill. Set it — and a tight one backfills sooner. |
+| `DefMemPerCPU` (cluster-wide) | **`4000` MB** | A script with no `--mem` gets `4000 × cpus-per-task`. **Half** what the same script gets on `yerevann-cluster` (8192). Trimming CPUs trims memory with it. Set `--mem` explicitly. |
+| `MaxTime` | `UNLIMITED` everywhere | Nothing caps a bad `--time`. The only pressure against an inflated one is backfill, below. |
+| `SelectTypeParameters` | `CR_CPU_MEMORY` | CPUs and memory are both consumable. GPUs are GRES; `--gres=gpu:N` with no type works (`gpu:a100:N` also resolves). |
+| `MaxArraySize` | `1001` | A job array wider than 1000 is rejected outright. |
 
-Verify with `scontrol show partition research`.
+No `TRESBillingWeights` are configured, so there is no billing argument for or against a
+particular CPU count — only the node-sharing one above.
+
+Verify with `scontrol show partition a100` and `scontrol show config`.
 
 ## Why walltime drives queue time
 
@@ -80,9 +96,10 @@ Scaling: wall-clock in these benchmarks is close to linear in oracle budget and 
 number of packed processes sharing a bottleneck. Doubling the budget roughly doubles the
 time; it does not change peak RSS much.
 
-## Worked example — the over-request this cluster keeps seeing
+## Worked example — the over-request this account keeps making
 
-Jobs `360851`–`360860` (`max380_*`, `max3b_*`) from this account:
+Jobs `360851`–`360860` (`max380_*`, `max3b_*`), **measured on `yerevann-cluster`**. The
+arithmetic is what transfers, not the numbers:
 
 | Requested | Actually used | Right-sized |
 |---|---|---|
@@ -121,18 +138,20 @@ srun --jobid=<id> --pty nvidia-smi \
      --format=csv -l 5
 
 # Queue state before submitting (how long is the wait, really)
-squeue -p research -o "%.10i %.9P %.20j %.8T %.10M %.10l %.6D %R" | head -30
-sinfo -p research -o "%20P %.6a %.10l %.6D %.6t %N"
+squeue -p a100 -o "%.10i %.9P %.20j %.8T %.10M %.10l %.6D %R" | head -30
+sinfo -p a100 -o "%20P %.6a %.10l %.6D %.6t %N"
 ```
 
 ## GPU packing arithmetic
 
 ```
-fits = sum(vram_i for i in processes) * 1.15 <= 80 GB
+fits = sum(vram_i for i in processes) * 1.15 <= 40 GB      # A100 40 GB, not 80
 ```
 
-Footprints on this benchmark. The host-RAM column is measured from `sacct`; VRAM is
-estimated and **must be measured per method before relying on it**:
+Footprints on this benchmark. **The host-RAM column was measured on `yerevann-cluster`**
+(jobs 360851–360860, 367774–78) and is carried over as an order-of-magnitude guide only;
+no REINVENT4 or A100 measurement exists yet. VRAM is estimated and **must be measured
+per method before relying on it**:
 
 | Workload | Host RAM / process | VRAM | GPU util |
 |---|---|---|---|
@@ -145,8 +164,9 @@ estimated and **must be measured per method before relying on it**:
 Add a measured row here whenever a new method's first real run lands — the table is the
 fallback for sizing when a pilot is stuck in the queue, which is the common case.
 
-Eight RNN runs at 4 GB → 32 GB × 1.15 = 36.8 GB, comfortably inside 80 GB. The real
-limit is usually CPUs (8 × 4 = 32 of 224) or the oracle's throughput, not VRAM.
+Eight RNN runs at 4 GB → 32 GB × 1.15 = 36.8 GB, which **just** fits 40 GB — on
+`yerevann-cluster`'s 80 GB cards the same plan had 2× headroom. Here it has none, so
+measure before packing eight. The CPU side is roomier: 8 × 4 = 32 of 256.
 
 **Watch for:** PyTorch's caching allocator makes `memory.used` grow to a high-water mark
 and stay there, so measure at steady state, not at startup. Set
@@ -162,6 +182,6 @@ There is no clean closed form for the optimum, because it depends on each proces
 cycle between generating and scoring. **Find it empirically:** run the pilot at N and at
 2N packed processes and compare seconds-per-RL-step. If 2N is not meaningfully faster per
 unit of work, the oracle is the limit and N is your answer. Then size the oracle's CPU
-count on `research_cpu` to match, rather than adding generator processes.
+count (on `a100`, no `--gres`) to match, rather than adding generator processes.
 
 The VRAM formula is a hard ceiling, not a target. The oracle usually binds first.

@@ -96,7 +96,7 @@ sacct -u "$USER" --starttime "now-${DAYS}days" --noheader --parsable2 \
       else if (t < 86400) t = int((t + 3599) / 3600) * 3600
       else t = int((t + 86399) / 86400) * 86400
       printf "\n  Suggested, for the SAME shape of job (1.5x time, 1.3x memory):\n"
-      print  "    #SBATCH --partition=research     # research8 for a full 8-GPU node, research_cpu if no GPU"
+      print  "    #SBATCH --partition=a100         # arubani: the only usable partition; omit --gres for CPU-only"
       printf "    #SBATCH --time=%s\n", hms(t)
       if (maxr > 0) printf "    #SBATCH --mem=%dG\n", int((maxr*1.3)/1024) + 1
       else          print  "    #SBATCH --mem=<no step accounting on these jobs; measure in a pilot>"

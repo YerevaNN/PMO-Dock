@@ -120,8 +120,9 @@ def test_launcher_seeds_for_real(monkeypatch):
    Write that sentence down first — it becomes the test name.
 2. **Find the real entry point.** The function or CLI a run actually goes through. Test
    that, not a convenient inner function.
-3. **Write the cheap checks first** — schema validation and contracts run in seconds on
-   `research_cpu` and catch most drift.
+3. **Write the cheap checks first** — schema validation and contracts run in seconds in a
+   CPU-only allocation (`--partition=a100`, no `--gres`, on `arubani`) and catch most
+   drift.
 4. **Add one invariant test per property** from the table above that applies.
 5. **Add a differential test** if any second path to the same number exists.
 6. **Add a tiny smoke run** at reduced budget if the code has an environment surface.

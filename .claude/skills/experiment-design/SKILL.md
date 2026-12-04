@@ -20,17 +20,19 @@ the full estimation formulas. This file is the procedure.
 
 ## 1. Pick the partition
 
+On **`arubani`** (this checkout's machine — confirm with `reports/MACHINES.md` before
+trusting this table):
+
 | Job shape | Partition |
 |---|---|
-| 1–7 GPUs | `research` |
-| A full 8-GPU node | `research8` |
-| No GPU at all | `research_cpu` |
-| Deadline / extraordinary | `premium` — **only when the user says so in advance** |
+| Any GPU count, 1–8 | `a100` + `--gres=gpu:N` |
+| No GPU at all | `a100`, **omit `--gres`** — there is no CPU-only partition |
+| Deadline / extraordinary | `priority_a100` — **only when the user says so in advance** |
 
-No other partition. Not `all`, `defq`, `students` or `rtx`, even when one is idle and
-`research` has a day-long queue. A long queue is reported and waited out, not routed
-around. The partition belongs in the `#SBATCH --partition=` line, never in an
-`sbatch --partition=` override.
+No other partition. Not `all`, `h100` or `priority_h100`: the `h100` node is
+`DOWN+DRAIN`, so `all` can place a job where it will never start. A long queue is
+reported and waited out, not routed around. The partition belongs in the
+`#SBATCH --partition=` line, never in an `sbatch --partition=` override.
 
 `premium` does not currently exist on this cluster (`scontrol show partition premium` →
 not found). If the user calls for it, confirm it has been created before submitting.
@@ -145,12 +147,14 @@ vram     = N x per_process_vram x 1.15 <= 80 GB # hard gate
 
 Worked: 50 runs, 10 packed, each run ~2.5 h and ~3 GiB → 5 waves → `--time=1-00:00:00`
 (5 × 2.5 h × 1.5 = 18.75 h, rounded up), `--mem=39G`, `--cpus-per-task=28`,
-VRAM 10 × 4 × 1.15 = 46 GB ≤ 80 GB. ✓
+VRAM 10 × 4 × 1.15 = 46 GB — which **exceeds the 40 GB A100 here**, so on `arubani` the
+packing factor drops to 8 (8 × 4 × 1.15 = 36.8 GB). This worked example was computed on
+`yerevann-cluster`'s 80 GB cards; the arithmetic transfers, the ceiling does not.
 
 **The oracle usually binds before VRAM does.** The formula above is a ceiling, not a
 target. Find the real N empirically: run the pilot at N and 2N and compare
 seconds-per-step. If 2N is not meaningfully faster per unit of work, the oracle is the
-limit — add oracle CPUs on `research_cpu`, not generator processes.
+limit — add oracle CPUs (on `a100`, no `--gres`), not generator processes.
 
 ### When the runner owns the fan-out
 
@@ -177,20 +181,23 @@ Every `.slurm` file in this repo carries, in this order:
 #!/bin/bash
 # <what this runs, and the exact command line to submit it, with an example>
 #SBATCH --job-name=<method>_<task>
-#SBATCH --partition=research
+#SBATCH --partition=a100
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=<measured>
-#SBATCH --gres=gpu:1
-#SBATCH --mem=<measured>G
+#SBATCH --gres=gpu:1                   # omit entirely for a CPU-only job
+#SBATCH --mem=<measured>G              # required: DefMemPerCPU is only 4000 MB here
 #SBATCH --time=<measured x 1.5>        # pilot: <actual>; margin for <reason>
-#SBATCH --output=/mnt/weka/gsimonyan/results/slurm_logs/<job-name>/%j.out
-#SBATCH --error=/mnt/weka/gsimonyan/results/slurm_logs/<job-name>/%j.err
+#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/<job-name>/%j.out
+#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/<job-name>/%j.err
 
 set -euo pipefail
 ```
 
-Then: env setup (absolute conda path, `PROJECT_ROOT`, `WEKA_ROOT`, `OUT_DIR`), an echo
+`%u` expands to the username; `#SBATCH` lines do **not** expand `$USER` or any other
+environment variable, and the directory must already exist or the job fails to start.
+
+Then: env setup (absolute conda path, `PROJECT_ROOT`, `SCRATCH_ROOT`, `OUT_DIR`), an echo
 block recording host / python / job id / output dir, and the run.
 
 Requirements:
