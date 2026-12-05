@@ -601,6 +601,84 @@ cores. `--test-only` and `squeue --start` model priority order, not backfill. Th
 not a forecast; what is certain is the hard constraint (all 8 GPUs allocated), not the
 date.
 
+## Audit: is the hit validation sweep actually a valid selection?
+
+**Machine:** arubani. Asked directly by the user on 2026-12-06. Audited on disk rather
+than from the earlier write-ups.
+
+### Verified, by reading the runs
+
+| check | result |
+|---|---|
+| run count | **108** — 36 per target (12 combinations x 3 seeds) |
+| targets present | `parp1`, `fa7`, `5ht1b` **only**; no `braf`/`jak2` anywhere |
+| budget spent | **all 108 at exactly 3000 oracle calls**, no short run |
+| `max_steps` binding? | no — 1880 steps at batch 32, 940 at batch 64, never reached |
+| configurations | exactly the 12 distinct grid points, 9 runs each, read from `config.json` |
+| budget recorded in config | 3000 in every run |
+
+The earlier "120 history files" was this audit's own glob catching the 12 lead screens;
+the hit sweep is 108. The configuration check reads `config.json`, not directory names,
+which matters because sharded sweeps number `exp-N` within the shard.
+
+**So the runs themselves are clean, and the split was not leaked.** Selection aggregates
+by mean over all three validation targets, and both `select_hit_config.py` and
+`anova_hit_sweep.py` exit 2 on a held-out target.
+
+### Verified against the paper — and v2, not v1
+
+Everything above was checked against **arXiv:2610.19011v2** (revised 2026-11-09), not the
+v1 the earlier notes were written from. v2 changes two things:
+
+| | v1 | v2 | our code |
+|---|---|---|---|
+| lead QED / SA | [0.5, 1.0] / [1.0, 5.0] | **[0.6, 1.0] / [1.0, 4.0]** | **[0.6, 1.0] / [1.0, 4.0]** — already v2 |
+| specificity budget | not stated | **B = 3000** | 3000 — already matches |
+
+`benchmark/tasks.py` was already on the v2 values, so neither change invalidates anything.
+Unchanged in v2 and matching our code: hit `B=3000`, lead `B=1000`, hit QED [0.5,1.0] /
+SA [1.0,5.0] with per-target docking floors, spec QED [0.4,1.0] / SA [1.0,4.0], the lead
+similarity floor 0.6, seed counts 10/3/3, and the 11/14 validation/test split counts.
+
+### What is NOT established — the honest answer
+
+1. **The paper defines no REINVENT4 search space, because REINVENT4 is not one of its
+   methods.** v2 names Saturn, GenMol, Genetic-guided GFlowNet and ChemLlama. Our 12-point
+   grid over `sigma` x `batch_size` x `bucket_size` is therefore our own design, not
+   conformance to a published one. That is legitimate — we are adding a method — but
+   "matches the benchmark setup" can only mean the *protocol* here, never the grid. For
+   scale, the paper's own methods swept 16 to 120 combinations; 12 is at the small end.
+
+2. **The number of tuning seeds is NOT STATED in the paper.** We chose 3. The hit
+   leaderboard will be 10-seed means, so the configuration is selected on a noisier
+   statistic than the one it will be judged by. Nothing in the paper forbids this; nothing
+   endorses it either.
+
+3. **The leave-one-out question is NOT STATED.** Section 3.2 reads, in both v1 and v2
+   verbatim: *"For a validation task, each configuration is scored by its mean performance
+   on the other validation tasks in the same category, and the configuration with the
+   highest mean is selected. That configuration is then used for every test task in the
+   category."* The exclusion rule is defined for scoring **a validation task**. Which mean
+   produces the single configuration used on the **test** tasks — all three validation
+   targets, or leave-one-out — the paper does not say. We used all three, which is the
+   natural reading, since a test task has no "other validation tasks" to exclude. **This
+   is a question the paper's own authors can settle; the repo should not keep guessing.**
+
+4. **The tuning oracle budget is NOT STATED.** We used 3000, the same as test.
+
+### How much any of this actually matters
+
+Less than items 1-4 make it sound. The blocked ANOVA found `batch_size` the only axis with
+support, worth **1.041x**, at p=0.032 against a Bonferroni threshold of 0.0071 — and
+`sigma` and `bucket_size` were null. So the twelve configurations are nearly
+indistinguishable, and picking the wrong one costs about 4% of hit rate at the very worst.
+A thin selection over a flat landscape is a weak result, not a wrong number. The caveats
+belong in the write-up, which is where they are; they are not a reason to re-run.
+
+The one change that would materially strengthen it is **more seeds, not more grid**, since
+the limiting quantity is the seed noise (sd 1.38 against a 0.90 spread of means), not
+coverage of the space.
+
 ## Also found, not yet acted on
 
 - **`tests.slurm` ran only half the suite.** **Closed 2026-12-06.** It invoked
