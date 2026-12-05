@@ -522,7 +522,7 @@ would reset the little queue position it has earned for no gain.
 
 ## Spec needs a different job shape, and the reason is GPU-hours not walltime
 
-**Machine:** arubani. **Status: in progress** — the scaling measurement is job `500431`.
+**Machine:** arubani. **Status: sized** — measured on jobs `500365` (24 cores) and `500431` (64 cores).
 
 Job `500365` measured per-call cost by task category at 24 cores, `clients=2`, `batch=32`,
 against a fixed molecule set so the numbers are a ratio rather than four unrelated
@@ -560,10 +560,39 @@ should buy its wall time with cores, which are available, instead of GPU-hours, 
 not. If docking scales with core count from 24 to 64, Phase 2 spec drops from ~42 to ~16
 GPU-hours for the same work.
 
-**Whether it scales is measured, not assumed.** Job `500431` re-runs the probe at 64 cores
-with the load scaled to match (`CLIENTS=6`, 192 molecules in flight against ~48 docking
-slots). Until it lands, Phase 2 spec is **not sized** and the 26 h walltime in
-`phase2_spec.slurm` stands as inherited rather than justified.
+**It scales. Measured on job `500431`** — the same probe at 64 cores with the load scaled
+to match (`CLIENTS=6`, 192 in flight against ~48 docking slots):
+
+| call type | 24 cores | 64 cores | speedup | efficiency vs 2.67x cores |
+|---|---|---|---|---|
+| hit (parp1, exh 1) | 0.3314 | 0.1129 | 2.94x | 110% |
+| spec on-target (6nzp) | 1.7734 | 0.6547 | 2.71x | 102% |
+| antitarget (7uyt, x3) | 4.0417 | 1.5663 | 2.58x | 97% |
+| antitarget (4l00, x3) | 3.8715 | 1.6528 | 2.34x | 88% |
+| **one spec call** | **5.6449** | **2.3075** | **2.45x** | **92%** |
+
+| shape | per array task | concurrent (128-CPU cap) | wall | GPU-hours |
+|---|---|---|---|---|
+| 24 cores | 14.11 h | 5 | 14.1 h | **42.3** |
+| 64 cores | 5.77 h | 2 | 11.5 h | **17.3** |
+
+2.4x fewer GPU-hours *and* less wall-clock. `phase2_spec.slurm` now asks
+`--cpus-per-task=64` and `--time=9:00:00` (a 1.56x margin on the measurement, where the
+old 26 h carried 1.84x on an estimate), and its usage line requires `--array=2-4%2`
+because three 64-core tasks would be 192 against the cap of 128.
+
+**Caveat, recorded because it weakens the number.** Core count and load shape were raised
+together, so this measures a *shape*, not core count in isolation. The hit leg came out
+super-linear at 110%, which means the 24-core point was somewhat under-fed and the true
+core-only scaling is below these figures. The shape comparison is the one that governs the
+choice of job size; 92% is not a scaling law and is not quoted as one.
+
+**It also resolved an OUTSTANDING item in the script.** That note asked whether the
+antitarget's 3-repeat leg costs much more than 3x the 6nzp leg, which would have required
+*raising* the walltime. It is **2.28x**, below the 3x assumed — so the old 7.0 s/call was
+24% high, and the correction went downward.
+
+Tests after the change: **168 passed, 3 skipped, job `500435`.**
 
 A useful incidental: `500431` is CPU-only (no `--gres`) and **started within 90 seconds**,
 while `sbatch --test-only` projected `2026-12-30` for the same job at 24, 32, 48 and 64
