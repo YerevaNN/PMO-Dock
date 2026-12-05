@@ -42,6 +42,9 @@ TARGET="${TARGET:-parp1}"
 # Constraints to score the history against. Defaults to hit.<TARGET>; set it for a
 # spec pilot (spec.6nzp_7uyt) or a lead one (lead.sim_06).
 TASK_NAME="${TASK_NAME:-hit.$TARGET}"
+# The scoring config. Parameterised alongside RUNNER/TARGET/TASK_NAME so a spec or lead
+# pilot does not need a second copy of this script; `hit.json` only suits the hit runner.
+CONFIG="${CONFIG:-reinvent4/configs/hit.json}"
 
 export NUM_CPU_DOCK="${NUM_CPU_DOCK:-2}"
 export MAX_CONCURRENT_DOCKING="${MAX_CONCURRENT_DOCKING:-$(( ${SLURM_CPUS_PER_TASK:-32} / NUM_CPU_DOCK ))}"
@@ -53,6 +56,7 @@ echo "oracle:  $ORACLE_PY"
 echo "agent:   $REINVENT_PY"
 echo "out:     $OUT_DIR"
 echo "budget:  $BUDGET   target: $TARGET   task: $TASK_NAME"
+echo "config:  $CONFIG   runner: ${RUNNER:-reinvent4/reinvent_hit_runner.py}"
 echo "docking: num_cpu=$NUM_CPU_DOCK max_concurrent=$MAX_CONCURRENT_DOCKING"
 
 # --- start the docking service on a free local port -------------------------------------
@@ -98,7 +102,7 @@ START=$(date +%s)
 # history.csv diagnostics below are most interesting exactly when the run did not finish.
 set +e
 "$REINVENT_PY" "${RUNNER:-reinvent4/reinvent_hit_runner.py}" \
-  --config_file reinvent4/configs/hit.json \
+  --config_file "$CONFIG" \
   --oracle_name "$TARGET" \
   --seeds 0 \
   --max_oracle_calls "$BUDGET" \

@@ -1,11 +1,23 @@
 # Porting the REINVENT4 work to `arubani`
 
-**Status:** `in-progress` — 2026-12-04. Steps 1–4 are done: the machine adaptation, the
-environment, the config fixes, and **Phase 0, which passed**. All three tasks are now
-sized from measurements. **Phase 1 is running for hit** — job `500294`, submitted
-2026-12-04 on the user's go-ahead; see `03-phase1-hit-sweep-submitted.md`. It has produced
-no results yet. spec and lead Phase 1 are still unsubmitted, and the lead grid's cost is
-a decision for the user.
+**Status:** `in-progress` — 2026-12-05. Steps 1–4 are done: the machine adaptation, the
+environment, the config fixes, and **Phase 0, which passed**. All three tasks are sized
+from measurements.
+
+**Phase 1 for hit is finished and scored** — jobs `500294` + `500310`, 36 runs, 12
+combinations × 3 seeds. **No configuration is distinguishable from any other** (ANOVA
+F = 0.81, p = 0.63); see `06-phase1-hit-sweep-results.md`. All twelve result directories
+now sit together under
+`/nfs/dgx/raid/chem/gor/results/reinvent4/hit/2026-12-04-hparam/exp-0…exp-11`.
+
+**The programme is now aimed at the leaderboard** (`07-validation-to-leaderboard.md`).
+On 2026-12-05 the user decided that **spec inherits hit's configuration rather than
+being swept** — its grid is the same three flat axes and costs 27–60 full-machine hours,
+more than the whole test programme — and that **the lead sweep gains a
+`PenalizeSameSmiles` arm**. REINVENT4 now has hit and spec rows in `BEST_HPARAMS.md`,
+both marked for what they are; the lead row is `pending`. The lead sweep is gated on job
+`500362`, which checks whether the lead metric is non-degenerate at its real budget —
+the Phase 0 lead pilot scored 0 of 300.
 
 **Machine:** `arubani` (see `../MACHINES.md`, row added by this work). Every job id in
 the pre-existing REINVENT4 reports — `370266`, `370267`, `370454`, `374914` — belongs to
@@ -161,3 +173,4 @@ speculatively rewritten in a commit about REINVENT4.
 | `04-resource-utilisation.md` | What the sweep jobs actually used (54.5% of reserved CPUs, GPUs at 0%), the two causes, the re-shaped array — and the probe that found **the docking oracle does not reproduce at a fixed seed** |
 | `05-oracle-saturation.md` | The oracle's ceiling measured (~16 calls/s on ~128 cores) and found **almost independent of job shape**; supersedes `04` §3, and corrects an aggregate-throughput error |
 | `06-phase1-hit-sweep-results.md` | **The sweep's results.** 36 runs, 12 combinations x 3 seeds: no configuration is distinguishable from any other (ANOVA F=0.81, p=0.63) |
+| `07-validation-to-leaderboard.md` | The route to `BEST_HPARAMS.md`: what the remaining programme costs, why spec's config is inherited rather than swept, and why the lead filter arm is two grids instead of one crossed grid |
