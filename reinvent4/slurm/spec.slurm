@@ -1,4 +1,8 @@
 #!/bin/bash
+# SUPERSEDED FOR PHASE 2 by phase2_spec.slurm, which splits the five antitarget pairs
+# into five array tasks instead of one 3.5-day reservation. Keep this file for ad-hoc
+# runs against an external oracle URL; do not use it for leaderboard numbers.
+#
 # REINVENT4 on spec tasks (6nzp vs. five antitargets).
 #   sbatch reinvent4/slurm/spec.slurm <oracle_url> [extra runner args...]
 # e.g.

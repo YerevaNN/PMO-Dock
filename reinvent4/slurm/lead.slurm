@@ -1,4 +1,9 @@
 #!/bin/bash
+# SUPERSEDED FOR PHASE 2 by phase2_lead_m2m.slurm and phase2_lead_libinvent.slurm, which
+# shard by target, cover both similarity thresholds, and carry the 14-of-15 LibInvent
+# exclusion. Keep this file for ad-hoc runs against an external oracle URL; do not use it
+# for leaderboard numbers.
+#
 # REINVENT4 on lead tasks with a seeded generator -- the run that distinguishes
 # REINVENT4 from everything else in the benchmark.
 #   sbatch reinvent4/slurm/lead.slurm <oracle_url> [extra runner args...]

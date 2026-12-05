@@ -268,8 +268,71 @@ One tension is pinned rather than resolved: the spec metric defaults to `k=10`, 
 formal objective is a max over the budget (top-1). The test fixes current behaviour so a
 change has to be deliberate; it does not assert which is right.
 
+## Hit configuration — frozen
+
+All three hit validation sweeps are in. Every array task COMPLETED, every shard exited 0,
+and all **108 runs have exactly 3000 history rows** — the budget invariant holds
+end-to-end across the whole sweep, not just in unit tests.
+
+| Target | Jobs | Elapsed | Runs |
+|---|---|---|---|
+| `parp1` | `500294` + `500310` | — | 36 |
+| `fa7` | `500367` (array 0–3) | 01:22–01:24 per task | 36 |
+| `5ht1b` | `500382` (array 0–3, `%3`) | 01:22–01:32 per task | 36 |
+
+Scored and selected by job **`500398`** (`reinvent4/slurm/select_hit.slurm`), 8 seconds.
+
+### Per-target hit rate, mean over 3 seeds, budget 3000
+
+The three targets differ by an order of magnitude — `fa7` ~2 %, `parp1` ~6.5 %, `5ht1b`
+~23 % — which is why the selection averages on a log scale and why a per-target winner is
+meaningless. The per-target best is a different configuration each time (`parp1`
+σ128/b32/bk25, `fa7` σ256/b32/bk3000, `5ht1b` σ256/b32/bk25); only `batch_size=32` is
+common to all three.
+
+### The selection
+
+Mean over the three targets, as the protocol requires: best 10.79 %, worst 9.89 %, spread
+0.90 points against a 1.38-point seed sd — **no selection justified** on that test. That
+test is unpaired, though, and this design is paired: seed 0 of one combination and seed 0
+of another on the same target share an RNG seed, and the seed effect is enormous. A
+randomized complete block ANOVA on log hit rate (9 blocks = target × seed, 12 treatments,
+`reinvent4/tools/anova_hit_sweep.py`) confirms it — block SS **105.35** against a residual
+of **0.79**.
+
+```
+source                      df        SS        MS        F         p
+sigma                        2    0.0054    0.0027     0.30    0.7411
+batch_size                   1    0.0427    0.0427     4.73    0.0323  <-- significant
+bucket_size                  1    0.0062    0.0062     0.68    0.4111
+(no interaction significant; residual df 88, MS 0.0090)
+
+batch_size   32: 6.777%   64: 6.513%   (1.041x)
+```
+
+**Frozen: `sigma=128`, `batch_size=32`, `bucket_size=3000`, reward `geam`** — in
+`reinvent4/configs/hit.json` and `spec.json`, pinned by
+`reinvent4/tests/test_frozen_hit_config.py` (job `500399`, 63 passed).
+
+Two honest caveats, both recorded in `BEST_HPARAMS.md` rather than buried here:
+
+1. **`batch_size` is weak.** p = 0.032 is nominal across seven effects and does not
+   survive Bonferroni (0.0071). It is acted on because the direction was predicted in
+   advance in `reinvent4/hit/hparams.yaml` — smaller batch buys more gradient steps per
+   oracle call at a fixed budget — and because choosing 32 costs nothing. A 4 % relative
+   gain is not itself a reportable finding.
+2. **`sigma` and `bucket_size` are frozen on absence of evidence**, at the shipped
+   config's values. `bucket_size=3000` equals the budget, so the Murcko bucket can never
+   fill and the filter is inert by construction; that is what makes a null on it safe to
+   act on rather than merely unmeasured.
+
 ## Also found, not yet acted on
 
+- ~~**The shipped configs do not hold the frozen hyper-parameters.**~~ **Closed
+  2026-12-05.** `hit.json` and `spec.json` now carry `batch_size: 32` beside their
+  existing `sigma: 128` / `bucket_size: 3000`, which is exactly what `BEST_HPARAMS.md`
+  names, and `reinvent4/tests/test_frozen_hit_config.py` fails if they drift again. The
+  original note read:
 - **The shipped configs do not hold the frozen hyper-parameters.**
   `reinvent4/configs/hit.json` and `spec.json` both carry `batch_size: 64`,
   `bucket_size: 3000`, while the `BEST_HPARAMS.md` rows written today say 32 and 25
@@ -285,10 +348,9 @@ change has to be deliberate; it does not assert which is right.
 
 ## Open
 
-- [ ] **The hit sweep must cover all three validation targets before a config is frozen.**
-      parp1 done (`500294`+`500310`), fa7 running (`500367`), 5ht1b running (`500382`).
-      The `BEST_HPARAMS.md` hit row is provisional until the mean over the three picks a
-      configuration.
+- [x] **The hit sweep covers all three validation targets, and the config is frozen.**
+      parp1 (`500294`+`500310`), fa7 (`500367`), 5ht1b (`500382`); selected by job
+      `500398`. See "Hit configuration — frozen" above.
 - [ ] **Spec's validation tasks are `7uyt` and `5ut5`, not the test pairs.** The decision
       to inherit spec's config from hit stands, but if it is ever revisited, the sweep
       must run on those two and no others.

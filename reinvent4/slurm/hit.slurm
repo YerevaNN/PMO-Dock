@@ -1,4 +1,9 @@
 #!/bin/bash
+# SUPERSEDED FOR PHASE 2 by phase2_hit.slurm, which shards by target, starts its own
+# oracle in-allocation (there is no long-lived oracle service here) and verifies the
+# budget invariant before exiting. Keep this file for ad-hoc runs against an external
+# oracle URL; do not use it for leaderboard numbers.
+#
 # REINVENT4 on hit (or spec) tasks.
 #   sbatch reinvent4/slurm/hit.slurm <oracle_url> [extra runner args...]
 # e.g.

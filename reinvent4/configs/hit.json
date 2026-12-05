@@ -8,7 +8,7 @@
     "purge_memories": false,
     "prior_file": ".reinvent",
     "agent_file": ".reinvent",
-    "batch_size": 64,
+    "batch_size": 32,
     "randomize_smiles": true,
     "unique_sequences": true
   },
