@@ -326,6 +326,60 @@ Two honest caveats, both recorded in `BEST_HPARAMS.md` rather than buried here:
    fill and the filter is inert by construction; that is what makes a null on it safe to
    act on rather than merely unmeasured.
 
+## Phase 2 would have leaked the validation set — closed
+
+Found while designing the lead sweep, not by looking for it. All three Phase 2 scripts
+documented `--array=0-4`, one array index per target or antitarget pair, and in every
+category that range spans the tasks the configuration is tuned on:
+
+| | documented | actually held out |
+|---|---|---|
+| hit | `--array=0-4` (all five targets) | `3-4` — `braf`, `jak2` |
+| spec | `--array=0-4` (all five pairs) | `2-4` — `4l00`, `5khw`, `7uyw` |
+| lead | 5 targets x 3 mols x 2 thresholds = 90 runs | the 9 held-out pairs x δ=0.6 = 27 runs |
+
+The experiment *plan* was corrected on 2026-12-05 (`04-experiment-plan.md` Phase 2); the
+scripts that actually run were not. Submitted as documented, each would have reported
+tuning tasks as leaderboard numbers, and **nothing in the output would have shown it** —
+the results table would simply have had more columns than the leaderboard has.
+
+`_phase2_common.sh` now carries `p2_assert_test_task`, the exact mirror of the guard the
+sweep scripts carry, and all three Phase 2 scripts call it. Between them a run cannot land
+on the wrong side of the split without a job exiting non-zero.
+
+`phase2_lead_m2m.slurm` needed two further fixes: δ=0.4 is gone (appendix F.3's transfer
+study, no leaderboard column), and its start molecules are read from `benchmark/splits.py`
+rather than a hand-written list. **The lead split is by (target, molecule)**: `parp1` is a
+validation *target* whose molecule 2 is a *test task*, so a guard keyed on the target
+alone gets both of those wrong. `test_lead_guard_is_keyed_on_the_pair_not_the_target`
+pins exactly that.
+
+**VERIFIED: job `500402`, COMPLETED, 78 passed** (63 before these 15 guard tests).
+Committed as `e96c7e0`, which was deliberately marked *not yet run* at the time.
+
+## Lead validation sweep — screening first
+
+`reinvent4/slurm/lead_sweep_array.slurm` is written and committed. The full grid was
+**not** submitted, and the reason is a cost/feasibility argument rather than caution:
+
+- 72 combinations x 6 validation tasks x 3 seeds x 1000 calls = **1.296M oracle calls**,
+  ~22 full-machine hours at lead's measured 1.38x per-call cost.
+- Job `500362` reached `raw_vina` 10.100 with **3 constraint-passers in 1000 calls** on
+  `parp1`. If most arms produce zero passers, the lead metric — best docking among
+  passers — is degenerate, and no grid size rescues a metric that is undefined.
+
+So job **`500401`** screens first: one configuration, all six lead validation tasks, one
+seed, 6000 calls. The grid is sized from what it finds. Walltime on the sweep script is
+from job `500367`'s measured 0.1826 s/call at this same 32-CPU/9-worker shape scaled by
+1.38x, not extrapolated from the 300-call pilot; `MAX_WORKERS` is capped at 9 by
+Mol2Mol's 1809 MiB VRAM against the 40 GB card.
+
+**`500401` is PENDING `(Priority)` and is being waited out, not routed around.** The node
+filled immediately after the hit sweeps finished: `gauss` holds 100 CPUs on job `500204`,
+3d20h into a 5-day limit, and `hrant` has 48 more across array `500388` (1-day limit, 18
+minutes in). No `--partition` override, no `priority_a100` — the user has not asked for
+premium, and the standing rule is that a long queue is reported and waited out.
+
 ## Also found, not yet acted on
 
 - ~~**The shipped configs do not hold the frozen hyper-parameters.**~~ **Closed
