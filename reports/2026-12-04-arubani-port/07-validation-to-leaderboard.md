@@ -231,6 +231,43 @@ So the lead sweep is gated not on "is the metric continuous" but on **whether an
 configuration can clear the docking floor at all** — which is precisely the question the
 exhaustiveness discrepancy above puts in doubt.
 
+## Hit validation sweep — the other two targets
+
+The sweep had covered only `parp1`, because `sweep_array.slurm` hardcoded
+`ORACLE_NAME=parp1`. It is now `ORACLE_NAME_OVERRIDE`-able, with a guard that refuses a
+held-out test target outright (`benchmark/splits.py`), so a sweep cannot be pointed at
+`braf` or `jak2` by accident. The guard fired correctly on both jobs:
+`split check: fa7 is a hit validation target -- OK`.
+
+| Target | Job | Shape | State |
+|---|---|---|---|
+| `parp1` | `500294` + `500310` | 12 combos x 3 seeds x 3000 | COMPLETED (F=0.81, p=0.627 — a null) |
+| `fa7` | `500367` | `--array=0-3`, 32 CPUs each | RUNNING; shard 1 exit=0 at 01:22:14 |
+| `5ht1b` | `500382` | `--array=0-3%3`, 32 CPUs each | RUNNING |
+
+`500382` is throttled to three concurrent array tasks on purpose. The QOS `normal` cap is
+`cpu=128`, and submitting `500367` as a full four-task array took the whole of it — which
+left the conformance-test job `500371` queued behind a 2.5-hour sweep for want of 2 CPUs.
+`%3` keeps 32 CPUs free for short jobs, at no cost to total throughput.
+
+**Measured, not assumed:** shard 1 of `500367` ran 9 runs x 3000 calls in 4931 s —
+**0.1826 s per oracle call** at 9 workers on 32 CPUs, against 0.43 s/call measured on
+array `500310` at 16 CPUs / 3 workers. That is the number the lead and spec job shapes
+should be sized from, not the older one.
+
+### Conformance tests — VERIFIED
+
+`benchmark/tests/test_paper_conformance.py` was committed (`fdd9410`) marked *not yet
+run*. It has now run: **job `500371`, COMPLETED, 00:00:11, 81 passed.** Every constant
+the paper fixes — exhaustiveness 1 for hit and lead, 3x8 for spec, the five `s_min`
+values, `s_ref = 10.67`, the three constraint windows, the budgets — matches the code.
+The exhaustiveness alarm is closed: the oracle was never off-protocol.
+
+One tension is pinned rather than resolved: the spec metric defaults to `k=10`, which
+`task_metrics.py` declares the leaderboard convention and Figure 19 plots, while S2.3's
+formal objective is a max over the budget (top-1). The test fixes current behaviour so a
+change has to be deliberate; it does not assert which is right.
+
 ## Also found, not yet acted on
 
 - **The shipped configs do not hold the frozen hyper-parameters.**
@@ -249,7 +286,7 @@ exhaustiveness discrepancy above puts in doubt.
 ## Open
 
 - [ ] **The hit sweep must cover all three validation targets before a config is frozen.**
-      parp1 done (`500294`+`500310`), fa7 running (`500367`), 5ht1b not yet submitted.
+      parp1 done (`500294`+`500310`), fa7 running (`500367`), 5ht1b running (`500382`).
       The `BEST_HPARAMS.md` hit row is provisional until the mean over the three picks a
       configuration.
 - [ ] **Spec's validation tasks are `7uyt` and `5ut5`, not the test pairs.** The decision
