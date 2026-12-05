@@ -380,6 +380,98 @@ filled immediately after the hit sweeps finished: `gauss` holds 100 CPUs on job 
 minutes in). No `--partition` override, no `priority_a100` — the user has not asked for
 premium, and the standing rule is that a long queue is reported and waited out.
 
+## The lead screen does not reach its oracle budget — and raising the ceiling did not fix it
+
+**Machine:** arubani. **Status: open.** The cause is identified and the detection is
+verified; whether the task can reach budget at all is pending job `500428`.
+
+Job `500401` reported `6 successful, 0 failed`, exit 0, no errors — and **every one of its
+six runs stopped short of the 1000-call budget**: 164, 194, 320, 409, 517, 543 calls, 16%
+to 54%, varying 3.3x between tasks. Nothing said so. The files simply had fewer rows than
+they should.
+
+The immediate cause is `max_steps`, which `set_budget` sets to
+`ceil(budget / batch_size) * slack`. At slack 20 that is 640 steps, and 640 steps was the
+binding constraint, not the budget. The de-novo hit sweep never noticed because its 108
+runs all reached 3000 calls well inside the same net. Mol2Mol is different in kind: it
+samples analogues of ONE start molecule, so it revisits molecules constantly, and a
+**duplicate costs a step without costing budget** — the budget counts distinct canonical
+SMILES, which is the benchmark's own convention, pinned to `saturn/oracles/oracle.py` and
+tested in `test_budget_accounting.py`. So this is not an accounting bug. The accounting is
+correct; the generator genuinely ran out of new molecules.
+
+**Why this was worse than a short run.** `temperature` and `distance_threshold` are two of
+the lead grid's five axes, and both change how often the generator repeats itself. The
+effective budget would therefore have varied *with the hyperparameters under comparison*.
+The lead metric is best docking among constraint-passers, which rises monotonically with
+calls, so the sweep would have crowned whichever arm duplicated least and reported it as
+optimization quality. The confound would have tracked the independent variable.
+
+### The fix caught it; it did not cure it
+
+`SEEDED_MAX_STEPS_SLACK = 200` (6400 steps, 10x) plus a post-run row-count check that
+exits non-zero. Job **`500416`** re-ran the identical six runs under it:
+
+| task | calls @ 640 steps (`500401`) | calls @ 6400 steps (`500416`) | ratio |
+|---|---|---|---|
+| parp1 mol 0 | 543 | **1000** | 1.84 |
+| parp1 mol 1 | 194 | 446 | 2.30 |
+| fa7 mol 0 | 409 | 875 | 2.14 |
+| fa7 mol 1 | 517 | **1000** | 1.93 |
+| 5ht1b mol 0 | 320 | 516 | 1.61 |
+| 5ht1b mol 1 | 164 | 438 | 2.67 |
+
+Ten times the steps bought between 1.6x and 2.7x the molecules. Two tasks reached budget;
+four did not, and job `500416` **exited 1 and named all four** — the detection half works,
+verified, not assumed.
+
+Fitting `unique = a * steps^b` on these two points (crude: two points, one seed, and the
+exponent is assumed constant, which the data do not establish) gives the steps each task
+would need to reach 1000, and the wall time at `500416`'s observed rate:
+
+| task | exponent b | steps to 1000 | est. wall per run |
+|---|---|---|---|
+| fa7 mol 0 | 0.330 | 9,600 | 5 h |
+| parp1 mol 1 | 0.362 | 59,700 | 32 h |
+| 5ht1b mol 1 | 0.427 | 44,300 | 24 h |
+| 5ht1b mol 0 | 0.207 | 155,200 | 84 h |
+
+Against a grid of 48 combinations x 6 tasks x 3 seeds, raising the ceiling further is not
+a route. Note also that apparent per-call cost rose from 0.3347 s to **2.0762 s** between
+the two jobs — not because docking slowed, but because most steps produced molecules
+already scored. Per-call cost is not a constant for Mol2Mol; it is a function of the
+duplication rate, and therefore of three of the grid's own axes.
+
+### The screened corner is the worst corner in the grid, by construction
+
+`exp-0` is `sigma=128, batch_size=32, distance_threshold=100, temperature=0.8,
+bucket_size=25` — simultaneously the most restrictive setting of all three axes that
+govern duplication. `lead/hparams.yaml` predicted this in writing before anything ran:
+both lead configs declare a top-level `IdenticalMurckoScaffold` filter, Mol2Mol analogues
+largely share the seed's Murcko scaffold, so at `bucket_size: 25` the run can receive
+**zero training reward after ~25 of its 1000 molecules**. An agent with no gradient signal
+never learns its way out of the start molecule's neighbourhood — which is precisely the
+saturation observed.
+
+So the screen measured the one combination the grid was built to expose as degenerate, and
+the saturation may be an artifact of it rather than a property of the lead task. That is
+cheaply testable and is what job **`500428`** (`--array=1,11%2`, 1 seed, 6 tasks each)
+does:
+
+- **`exp-1`** — `exp-0` with `bucket_size: 1000` and nothing else changed. Isolates the
+  diversity filter as a single factor.
+- **`exp-11`** — `sigma=128, batch=32, distance_threshold=99999, temperature=1.2,
+  bucket_size=1000`: the most diverse corner reachable without changing sigma or batch.
+
+If `exp-11` reaches 1000 on all six tasks, the metric is feasible somewhere in the grid and
+the sweep is sized from that corner. If even `exp-11` saturates, the lead task at
+delta=0.6 is structurally capped below its own benchmark budget on some start molecules,
+and that is a finding about the benchmark that has to go to the user before any lead
+leaderboard row is written. **Not yet known — `500428` is PENDING `(Priority)`.**
+
+**Queue, not routed around.** `gauss` holds 100 CPUs on job `500204` (4d08h into a 5-day
+limit) and `hrant` 48 more across `500417`. No `--partition` override, no `priority_a100`.
+
 ## Also found, not yet acted on
 
 - ~~**The shipped configs do not hold the frozen hyper-parameters.**~~ **Closed
@@ -415,6 +507,17 @@ premium, and the standing rule is that a long queue is reported and waited out.
 - [ ] Phase 2 job shapes — delegated to the experiment-designer against the measured
       ceiling; `02-sizing-pilots.md` recommends splitting spec into one job per
       antitarget pair rather than one 3.5-day reservation.
+- [ ] **Can a lead run reach its 1000-call budget at all?** Four of six validation tasks
+      did not, at 10x the step ceiling (`500416`). Job `500428` screens `exp-1` and
+      `exp-11` to separate "artifact of the worst grid corner" from "structural cap on the
+      task". **No lead sweep may be sized, and no lead leaderboard row written, until this
+      is answered** — a metric computed over 438 calls is not comparable with one computed
+      over 1000, and the shortfall correlates with the grid's own axes.
+- [ ] **The lead sweep writes no per-`exp` `config.json`.** The hit sweep does, and
+      `select_hit_config.py` depends on it to read configurations rather than trusting
+      directory names. `lead-500416/.../exp-0/` contains only `sim_thr-0.6/`, so the
+      configuration behind a lead `exp-N` is currently recoverable only by re-deriving the
+      grid order. Fix before the lead sweep runs, not after.
 - [ ] REINVENT4's lead row in `BEST_HPARAMS.md` is `pending` and must not be filled from
       anything but a sweep result.
 - [ ] `BEST_HPARAMS.md`'s "Grid → exp index" section is an empty heading. Any `exp-N` in

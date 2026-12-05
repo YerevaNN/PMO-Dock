@@ -45,12 +45,27 @@
 # So MAX_WORKERS is capped at 9 below, even when COMBOS_PER_TASK x N_SEEDS exceeds it.
 # This is the one place where the hit sweep's "one worker per run" rule does not hold.
 #
-# WALLTIME, measured not extrapolated. Job 500367 shard 1 ran 9 hit runs x 3000 calls in
-# 4931 s = 0.1826 s/call at 9 workers on 32 CPUs. Lead costs 1.38x per call (0.483 vs
-# 0.350 s, jobs 500291/500292), so ~0.252 s/call at this shape. A shard of 3 combinations
-# x 6 tasks x 3 seeds = 54 runs x 1000 calls = 54,000 calls, in two waves of 9 workers:
-# 54,000 x 0.252 = 13,600 s = 3.8 h. x 1.5 = 5.7 h, rounded to 7 h for the screen's
-# uncertainty about Mol2Mol docking cost on analogues.
+# WALLTIME. Measured, but the measurement does not mean what a single number suggests --
+# read the second paragraph before sizing anything from it.
+#
+# Job 500401 ran 6 lead runs at 6 workers on 32 CPUs: 0.3347 s/call. Job 500367 ran hit at
+# 0.1826 s/call at 9 workers on the same 32 CPUs. Those are NOT comparable: different
+# worker counts, so the ratio mixes per-call docking cost with how much parallelism each
+# had. (An earlier version of this note claimed "lead costs 1.38x per call" from jobs
+# 500291/500292 and sized the walltime from it. That figure was wrong, and the ratio it
+# was replaced with -- 1.83x -- is wrong in the same way.)
+#
+# The deeper problem is that s/call is not a constant for Mol2Mol at all. Job 500416 re-ran
+# the SAME six runs at a 10x higher max_steps and measured 2.0762 s/call -- 6x worse -- not
+# because docking slowed down but because most steps produced molecules already scored.
+# Sampled-but-duplicate molecules cost GPU time and no budget, so the apparent per-call cost
+# rises as the generator saturates its analogue space. Wall time per run is therefore driven
+# by the duplication rate, which varies with temperature, distance_threshold and bucket_size
+# -- three of this grid's five axes. Size shards from a screen at the SAME corner of the
+# grid, never from a single global s/call.
+#
+# 7 h holds the 6-run screen (500416 used 3.5 h). It has NOT been shown to hold a 54-run
+# sweep shard; that number is pending the exp-1/exp-11 screen (job 500428).
 #SBATCH --time=7:00:00
 #SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/rv4_lead_sweep/%A_%a.out
 #SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/rv4_lead_sweep/%A_%a.err
