@@ -28,7 +28,34 @@ PLUGIN_DIR = os.path.join(REINVENT4_DIR, "plugins")
 # Safety net only: the PMODock component is what actually ends a run, once the oracle
 # budget is spent. This bounds the stage in case the agent collapses onto molecules that
 # are all cached or invalid and therefore never consume budget.
+#
+# The slack is the number of sampled batches allowed per batch of *budget*. 20 means a run
+# may sample 20x more molecules than its budget before being cut off, which is generous
+# for a de-novo generator: the hit sweep's 108 runs all reached their full 3000 calls
+# inside it.
 MAX_STEPS_SLACK = 20
+
+# Seeded generators need far more, and this is measured, not guessed. Mol2Mol samples
+# analogues of ONE start molecule, so it revisits the same molecules constantly and a
+# cached molecule costs a step without costing budget. Job 500401 screened all six lead
+# validation tasks at budget 1000, batch 32 (max_steps = 640) and EVERY run hit the step
+# ceiling having spent only part of its budget:
+#
+#     task                 unique molecules   unique/step   steps needed for 1000
+#     parp1 mol 0                       543         0.848                    1178
+#     parp1 mol 1                       194         0.303                    3298
+#     fa7   mol 0                       409         0.639                    1564
+#     fa7   mol 1                       517         0.808                    1237
+#     5ht1b mol 0                       320         0.500                    2000
+#     5ht1b mol 1                       164         0.256                    3902
+#
+# Runs at 16-54% of their intended budget, varying 3.3x between tasks. That is not a
+# tuning detail: a sweep would have compared configurations at different effective
+# budgets, and `temperature` and `distance_threshold` -- two of the grid's axes -- are
+# precisely the knobs that change the duplication rate, so the confound would have
+# tracked the thing being measured. 200 covers the worst case (122) with margin; the real
+# stop is still BudgetExhausted, and SLURM walltime is the real runaway guard.
+SEEDED_MAX_STEPS_SLACK = 200
 
 
 def extract_hparam_combinations(hparam_config: dict) -> list[tuple[str, list]]:
@@ -104,14 +131,42 @@ def pmodock_params(config: dict) -> dict:
     return config["stage"][0]["scoring"]["component"][0]["PMODock"]["endpoint"][0]["params"]
 
 
-def set_budget(config: dict, budget: int) -> None:
-    """Set the oracle budget and bound ``max_steps`` as a safety net."""
+def set_budget(config: dict, budget: int, *, steps_slack: int = MAX_STEPS_SLACK) -> None:
+    """Set the oracle budget and bound ``max_steps`` as a safety net.
+
+    ``steps_slack`` is how many sampled batches a run may spend per batch of budget before
+    the stage is cut off. Pass ``SEEDED_MAX_STEPS_SLACK`` for Mol2Mol and the other seeded
+    generators, whose duplication rate makes the default bind long before the budget does
+    -- see that constant for the measurement.
+    """
     for stage in config["stage"]:
         for component in stage["scoring"]["component"]:
             for endpoint in component["PMODock"]["endpoint"]:
                 endpoint["params"]["budget"] = budget
     batch_size = max(1, int(config["parameters"].get("batch_size", 64)))
-    config["stage"][-1]["max_steps"] = math.ceil(budget / batch_size) * MAX_STEPS_SLACK
+    config["stage"][-1]["max_steps"] = math.ceil(budget / batch_size) * steps_slack
+
+
+def check_budget_spent(history_csv: str, budget: int) -> str | None:
+    """Return a complaint if a finished run did not spend its whole oracle budget.
+
+    A run that stops early is not a slow run, it is a DIFFERENT EXPERIMENT: its metric is
+    computed over fewer oracle calls than the benchmark specifies, and against arms that
+    did spend their budget it is not comparable. Job 500401 produced six such runs without
+    a single error -- every one exited 0 -- which is why this is checked rather than
+    assumed.
+    """
+    if not os.path.exists(history_csv):
+        return f"{history_csv}: missing"
+    with open(history_csv, encoding="utf-8") as fh:
+        rows = max(0, sum(1 for _ in fh) - 1)
+    if rows == budget:
+        return None
+    return (
+        f"{history_csv}: {rows} oracle calls, expected {budget} "
+        f"({100.0 * rows / budget:.0f}% of budget). The run stopped before its budget was "
+        f"spent -- most likely max_steps bound first; see SEEDED_MAX_STEPS_SLACK."
+    )
 
 
 def infer_n_gpus(explicit: int | None) -> int:

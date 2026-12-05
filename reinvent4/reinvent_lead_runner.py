@@ -48,6 +48,8 @@ from rdkit.Chem.Scaffolds.MurckoScaffold import GetScaffoldForMol  # noqa: E402
 from benchmark.actives_loader import lead_seed_smiles  # noqa: E402
 from benchmark.experiment_utils import get_job_dir, get_log_dir  # noqa: E402
 from reinvent4.runner_common import (  # noqa: E402
+    SEEDED_MAX_STEPS_SLACK,
+    check_budget_spent,
     expand_hparams,
     infer_n_gpus,
     pmodock_params,
@@ -248,14 +250,39 @@ def main() -> None:
                         params["sim_thr"] = sim_thr
                         if not args.hparam_config:
                             params["reward_type"] = args.reward_type
-                        set_budget(cfg, args.max_oracle_calls)
+                        # Both lead generators are seeded, so the de-novo step slack
+                        # binds long before the budget does -- see SEEDED_MAX_STEPS_SLACK.
+                        set_budget(
+                            cfg, args.max_oracle_calls, steps_slack=SEEDED_MAX_STEPS_SLACK
+                        )
 
                         jobs.append((write_config(cfg, os.path.join(seed_dir, "config.json")), seed))
 
     logging.info("Running %d jobs with up to %d parallel workers", len(jobs), args.max_workers)
     failed = run_all(jobs, max_workers=args.max_workers)
     logging.info("Completed %d jobs, %d failed", len(jobs), failed)
-    if failed:
+
+    # A seeded run that stops early exits 0 and writes a plausible history.csv, so the
+    # only way to catch it is to count the rows. Job 500401 produced six such runs -- at
+    # 16-54% of budget -- without one error between them.
+    short = [
+        c
+        for cfg_path, _ in jobs
+        if (c := check_budget_spent(
+            os.path.join(os.path.dirname(cfg_path), "history.csv"), args.max_oracle_calls
+        ))
+    ]
+    for complaint in short:
+        logging.error("BUDGET NOT SPENT: %s", complaint)
+    if short:
+        logging.error(
+            "%d of %d runs did not spend their oracle budget. Their metrics are computed "
+            "over fewer calls than the benchmark specifies and are NOT comparable with "
+            "runs that did.",
+            len(short),
+            len(jobs),
+        )
+    if failed or short:
         raise SystemExit(1)
 
 

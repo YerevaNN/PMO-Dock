@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from benchmark.experiment_utils import get_job_dir, get_log_dir  # noqa: E402
 from reinvent4.runner_common import (  # noqa: E402
+    check_budget_spent,
     expand_hparams,
     infer_n_gpus,
     pmodock_params,
@@ -148,7 +149,20 @@ def main() -> None:
     logging.info("Running %d jobs with up to %d parallel workers", len(jobs), args.max_workers)
     failed = run_all(jobs, max_workers=args.max_workers)
     logging.info("Completed %d jobs, %d failed", len(jobs), failed)
-    if failed:
+
+    # De-novo runs have never hit the step ceiling -- all 108 runs of the hit validation
+    # sweep spent their full 3000 calls -- but a short run exits 0 and looks normal, so it
+    # is counted rather than assumed. See check_budget_spent.
+    short = [
+        c
+        for cfg_path, _ in jobs
+        if (c := check_budget_spent(
+            os.path.join(os.path.dirname(cfg_path), "history.csv"), args.max_oracle_calls
+        ))
+    ]
+    for complaint in short:
+        logging.error("BUDGET NOT SPENT: %s", complaint)
+    if failed or short:
         raise SystemExit(1)
 
 
