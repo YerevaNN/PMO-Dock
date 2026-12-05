@@ -520,6 +520,58 @@ reduction in CPU or memory obtains one sooner. `500428` was **not** resubmitted 
 the smaller reservation: SLURM priority includes job age, so cancelling and resubmitting
 would reset the little queue position it has earned for no gain.
 
+## Spec needs a different job shape, and the reason is GPU-hours not walltime
+
+**Machine:** arubani. **Status: in progress** — the scaling measurement is job `500431`.
+
+Job `500365` measured per-call cost by task category at 24 cores, `clients=2`, `batch=32`,
+against a fixed molecule set so the numbers are a ratio rather than four unrelated
+measurements:
+
+| call type | s/call | vs hit |
+|---|---|---|
+| hit (parp1, exhaustiveness 1) | 0.3314 | 1x |
+| spec on-target (6nzp, exh 8) | 1.7734 | 5.4x |
+| antitarget (7uyt, exh 8 x3 repeats) | 4.0417 | 12.2x |
+| antitarget (4l00, exh 8 x3 repeats) | 3.8715 | 11.7x |
+| **one spec call** (6nzp + antitarget) | **5.65-5.82** | **~17x** |
+
+An antitarget call is expensive twice over: exhaustiveness 8 against hit's 1, and three
+repeats aggregated by `max`. The probe's own header warns the absolute s/call must not be
+quoted as a throughput, because it was deliberately run at 24 cores to backfill. The ratio
+is the deliverable.
+
+Carried through to Phase 2:
+
+| | runs | calls | wall at the 24-core shape |
+|---|---|---|---|
+| hit | 20 (2 targets x 10 seeds) | 60,000 | **5.5 h** |
+| spec | 9 (3 antitargets x 3 seeds) | 27,000 | **42.3 h** |
+
+**Spec is 7.7x hit in wall time while having 0.45x the runs.** That is the thing worth
+designing around, and it is worse than it looks on this machine specifically: spec is
+almost entirely CPU-bound on docking, yet the current shape (`--array=2-4`, each task 24
+CPUs + 1 GPU, 3 seeds concurrent, 26 h limit) **holds a GPU for all 42.3 of those hours**.
+The GPU is doing nothing but occasional sampling while 24 cores dock.
+
+On a node whose eight A100s are the scarce resource — demonstrated directly by job
+`500428` waiting days for one while 108 CPUs sat idle — that is the wrong shape. Spec
+should buy its wall time with cores, which are available, instead of GPU-hours, which are
+not. If docking scales with core count from 24 to 64, Phase 2 spec drops from ~42 to ~16
+GPU-hours for the same work.
+
+**Whether it scales is measured, not assumed.** Job `500431` re-runs the probe at 64 cores
+with the load scaled to match (`CLIENTS=6`, 192 molecules in flight against ~48 docking
+slots). Until it lands, Phase 2 spec is **not sized** and the 26 h walltime in
+`phase2_spec.slurm` stands as inherited rather than justified.
+
+A useful incidental: `500431` is CPU-only (no `--gres`) and **started within 90 seconds**,
+while `sbatch --test-only` projected `2026-12-30` for the same job at 24, 32, 48 and 64
+cores. `--test-only` and `squeue --start` model priority order, not backfill. The
+`2026-12-10` estimate recorded above for `500428` is therefore a pessimistic projection,
+not a forecast; what is certain is the hard constraint (all 8 GPUs allocated), not the
+date.
+
 ## Also found, not yet acted on
 
 - **`tests.slurm` ran only half the suite.** **Closed 2026-12-06.** It invoked

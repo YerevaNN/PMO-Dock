@@ -77,3 +77,58 @@ Untuned knobs stay at each method’s default config.
 ## Grid → exp index
 
 Decode any `exp-N` with the product order below. First listed axis varies slowest.
+
+The order is `itertools.product` over the axes in the YAML's own key order, flattened by
+`runner_common.extract_hparam_combinations`. **Never read a configuration off a directory
+name** — a sharded sweep writes shard-local `exp-N` directories, so `shard-9-11/exp-0` is
+global combination 9, not 0. Every run has the authoritative values in the `config.json`
+the runner writes beside its `history.csv`; this table is for reading reports, not for
+deciding what ran.
+
+### hit — `reinvent4/hit/hparams.yaml`, 12 combinations
+
+`exp = 4*sigma_i + 2*batch_i + bucket_i`
+
+| exp | sigma | batch_size | bucket_size |
+|---|---|---|---|
+| 0 | 128 | 32 | 25 |
+| 1 | 128 | 32 | 3000 | **← frozen (see the hit/spec rows above)** |
+| 2 | 128 | 64 | 25 |
+| 3 | 128 | 64 | 3000 |
+| 4 | 256 | 32 | 25 |
+| 5 | 256 | 32 | 3000 |
+| 6 | 256 | 64 | 25 |
+| 7 | 256 | 64 | 3000 |
+| 8 | 512 | 32 | 25 |
+| 9 | 512 | 32 | 3000 |
+| 10 | 512 | 64 | 25 |
+| 11 | 512 | 64 | 3000 |
+
+Note that the frozen configuration is **`exp-1`**, not `exp-0`. Reports written before
+2026-12-05 call `exp-0` "the nominal best"; that was the per-target argmax on parp1 alone,
+at `bucket_size: 25`, and it was superseded by the blocked ANOVA over all three validation
+targets.
+
+### lead — `reinvent4/lead/hparams.yaml`, 48 combinations
+
+`exp = 24*sigma_i + 12*batch_i + 6*dist_i + 2*temp_i + bucket_i`
+
+| axis | values | stride |
+|---|---|---|
+| `learning_strategy.sigma` | 128, 512 | 24 |
+| `parameters.batch_size` | 32, 64 | 12 |
+| `parameters.distance_threshold` | 100, 99999 | 6 |
+| `parameters.temperature` | 0.8, 1.0, 1.2 | 2 |
+| `diversity_filter.bucket_size` | 25, 1000 | 1 |
+
+Worked examples, being the combinations actually screened:
+
+| exp | sigma | batch | dist | temp | bucket | what it is |
+|---|---|---|---|---|---|---|
+| 0 | 128 | 32 | 100 | 0.8 | 25 | most duplication-prone corner; jobs `500401`, `500416` |
+| 1 | 128 | 32 | 100 | 0.8 | 1000 | `exp-0` with the Murcko filter made inert; job `500428` |
+| 11 | 128 | 32 | 99999 | 1.2 | 1000 | most diverse corner at this sigma/batch; job `500428` |
+
+`sim_thr` is **not** in this table and is not a grid axis: it selects the prior
+(`.m2m_high` at ≥ 0.5, `.m2m_medium` below) and therefore changes the task. Report per
+tier; never tune over it.
