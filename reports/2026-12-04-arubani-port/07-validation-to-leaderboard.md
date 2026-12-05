@@ -637,9 +637,17 @@ date.
 - [ ] **Spec's validation tasks are `7uyt` and `5ut5`, not the test pairs.** The decision
       to inherit spec's config from hit stands, but if it is ever revisited, the sweep
       must run on those two and no others.
-- [ ] **Spec needs its own job shape.** At 14.7x hit's per-call cost it is ~6.6-15
-      full-machine hours for 9 test runs, against hit's 1.0 for 20 — sizing it by analogy
-      with hit is how a 3.5-day reservation gets written.
+- [x] **Spec needs its own job shape.** **Done 2026-12-06.** 64 CPUs and 9 h, submitted
+      `--array=2-4%2`; 42.3 GPU-hours down to 17.3. See "Spec needs a different job shape"
+      above.
+- [ ] **Should Phase 2 hit move to 64 cores too?** The same measurement covers it — a hit
+      call is 0.3314 s at 24 cores and 0.1129 at 64 — so Phase 2 hit would go from 5.5
+      GPU-hours to 1.9, and 24 cores is tight for its 10 concurrent runs (20 docking slots
+      on 24 cores). **Deliberately not changed**, because the trade is not obviously worth
+      it: two 64-core hit tasks are 128 CPUs, the entire QOS cap, so hit would then block
+      everything else including the lead screen, where at 24 cores it uses 48 and leaves
+      room. Saving 3.6 GPU-hours is not worth serialising the programme. A decision for
+      the user, not a defect.
 - [ ] Job `500362`'s verdict, and the lead sweep design that follows from it.
 - [ ] Phase 2 job shapes — delegated to the experiment-designer against the measured
       ceiling; `02-sizing-pilots.md` recommends splitting spec into one job per
