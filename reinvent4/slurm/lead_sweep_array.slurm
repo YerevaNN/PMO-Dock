@@ -32,11 +32,17 @@
 # short jobs -- the hit sweep took the whole cap and left an 11-second test job queued
 # behind it for two hours.
 #SBATCH --cpus-per-task=32
-# 18 concurrent runs x ~1.75 GiB peak RSS (jobs 500290-500292, budget-independent) x 1.3
-# = 41 GiB, plus the oracle's docking slots. Mol2Mol's extra footprint is on the GPU, not
-# here. Set explicitly: DefMemPerCPU is 4000 MB on this machine, so an implicit value
+# MEASURED, not estimated. Job 500416 ran 6 concurrent runs and peaked at 10.67 GiB
+# (sacct MaxRSS 11189112K) against the 56G it reserved -- 19% of the reservation. That is
+# ~1.78 GiB per concurrent run, which matches the 1.75 GiB estimated from jobs
+# 500290-500292. MAX_WORKERS is capped at 9 by VRAM (see --gres), so the true worst case
+# is 9 x 1.78 x 1.3 = 21 GiB, not the 18-run figure the old note assumed.
+#
+# Reserving 56G on a node whose GPUs are the scarce resource does not slow anyone else
+# down, but it does make this job less backfillable and it misreports what the sweep
+# needs. Set explicitly either way: DefMemPerCPU is 4000 MB here, so an implicit value
 # silently tracks --cpus-per-task.
-#SBATCH --mem=56G
+#SBATCH --mem=24G
 #SBATCH --gres=gpu:1
 # VRAM is the binding constraint for Mol2Mol, not CPU. The transformer peaked at 1809 MiB
 # (job 500292) against the hit RNN's 1361, and this A100 is the 40 GB card:

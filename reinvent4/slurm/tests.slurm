@@ -31,4 +31,9 @@ echo "host: $(hostname)  job: ${SLURM_JOB_ID:-none}"
 echo "python: $(command -v python)"
 
 cd "$PROJECT_ROOT"
-python -m pytest reinvent4/tests -q "$@"
+# Both suites. `benchmark/tests` was omitted until 2026-12-06, which meant the checks that
+# matter most to a leaderboard number had never run under SLURM: `test_paper_conformance.py`
+# (do the budgets, seed counts and metrics match arXiv:2610.19011) and `test_splits.py`
+# (is the validation/test split the one the paper draws). The REINVENT4 suite cannot catch
+# a benchmark-side regression, so running it alone was a green tick over an unchecked half.
+python -m pytest reinvent4/tests benchmark/tests -q "$@"

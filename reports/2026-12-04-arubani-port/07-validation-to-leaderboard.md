@@ -469,10 +469,66 @@ delta=0.6 is structurally capped below its own benchmark budget on some start mo
 and that is a finding about the benchmark that has to go to the user before any lead
 leaderboard row is written. **Not yet known — `500428` is PENDING `(Priority)`.**
 
-**Queue, not routed around.** `gauss` holds 100 CPUs on job `500204` (4d08h into a 5-day
-limit) and `hrant` 48 more across `500417`. No `--partition` override, no `priority_a100`.
+### The queue is GPU-bound, and the wait is days not hours
+
+**Checked 2026-12-06, 6 h after submission.** `500428` is still `PENDING (Priority)`, and
+the reason is not CPUs — `dgx` has **108 of 256 CPUs idle**. It is GPUs:
+
+```
+AllocTRES=cpu=148,mem=297.50G,gres/gpu=8      of  Gres=gpu:a100:8
+```
+
+**All 8 A100s are allocated.** `hrant` holds 8 of them across array `500417` (6 CPUs each,
+5-day limits, 6-9 h elapsed) and `gauss` holds 100 CPUs on `500204` (9.5 h left of 5 days).
+Mol2Mol needs a GPU, so there is no CPU-only shape that routes around this.
+
+Worse, the pending queue is ahead of us on priority and will take the GPUs as they free:
+
+| job | user | cpus | limit | priority | reason |
+|---|---|---|---|---|---|
+| `500231` | gauss | 100 | 12d12h | 517 | QOSMaxCpuPerUser |
+| `500417_[8-15]` | hrant | 6 | 5d | 191 | Resources |
+| `500418_[0-15]` | hrant | 6 | 7d | 191 | Priority |
+| `500421` | undergrad | 4 | 20 min | 179 | Priority |
+| **`500428_[1,11]`** | **gor** | **32** | **7 h** | **173** | **Priority** |
+
+`squeue --start` estimates **2026-12-10T20:55** — four days out. That estimate is if
+anything optimistic: 24 more `hrant` array tasks at priority 191 are queued for the same
+8 GPUs, and `gauss` `500231` wants 100 CPUs for 12.5 days.
+
+Reported and waited out, per the standing rule. No `--partition` override and no
+`priority_a100` — the user has not authorised premium in advance. **This is the decision
+to put to the user:** four days of queue is material to the programme's schedule, and
+premium is the only lever, which only they can pull.
+
+### Right-sized from measured usage, which does not help the queue
+
+Auditing `500416` against its reservation:
+
+| | reserved | used | efficiency |
+|---|---|---|---|
+| memory | 56 G | 10.67 GiB (MaxRSS 11189112K) | **19%** |
+| CPU | 32 x 3.46 h = 110.8 CPU-h | 26.0 CPU-h | **23%** |
+
+`--mem` is now **24G**, sized as 9 workers (the VRAM cap) x 1.78 GiB measured per run x
+1.3. CPUs stay at 32: at the full sweep's 9 workers that is 18 CPUs docking plus
+overhead, and 23% efficiency on a 6-worker *saturating* screen is weak evidence for
+cutting them — a non-saturating run does far more docking per unit wall time.
+
+This is correct practice, not a fix for the wait. The binding resource is the GPU, and no
+reduction in CPU or memory obtains one sooner. `500428` was **not** resubmitted to pick up
+the smaller reservation: SLURM priority includes job age, so cancelling and resubmitting
+would reset the little queue position it has earned for no gain.
 
 ## Also found, not yet acted on
+
+- **`tests.slurm` ran only half the suite.** **Closed 2026-12-06.** It invoked
+  `pytest reinvent4/tests` and nothing else, so `benchmark/tests` had never run under
+  SLURM — including `test_paper_conformance.py` (budgets, seed counts and metrics against
+  arXiv:2610.19011) and `test_splits.py` (the validation/test split itself). Every "tests
+  pass" claimed from a SLURM job in this report therefore covered the REINVENT4 side only.
+  Found by noticing that job `500429` reported 90 passed where the same suites report 168
+  passed + 3 skipped. Now runs both: **168 passed, 3 skipped, verified on job `500430`**.
 
 - ~~**The shipped configs do not hold the frozen hyper-parameters.**~~ **Closed
   2026-12-05.** `hit.json` and `spec.json` now carry `batch_size: 32` beside their
@@ -513,11 +569,13 @@ limit) and `hrant` 48 more across `500417`. No `--partition` override, no `prior
       task". **No lead sweep may be sized, and no lead leaderboard row written, until this
       is answered** — a metric computed over 438 calls is not comparable with one computed
       over 1000, and the shortfall correlates with the grid's own axes.
-- [ ] **The lead sweep writes no per-`exp` `config.json`.** The hit sweep does, and
-      `select_hit_config.py` depends on it to read configurations rather than trusting
-      directory names. `lead-500416/.../exp-0/` contains only `sim_thr-0.6/`, so the
-      configuration behind a lead `exp-N` is currently recoverable only by re-deriving the
-      grid order. Fix before the lead sweep runs, not after.
+- [x] ~~**The lead sweep writes no per-`exp` `config.json`.**~~ **Wrong — withdrawn
+      2026-12-06.** It does, at `reinvent_lead_runner.py:259`, beside `history.csv` in the
+      seed directory, exactly where the hit runner puts it. The original note was written
+      after listing `exp-0/` one level too shallow and seeing only `sim_thr-0.6/`. Reading
+      the file confirms `exp-0` = `sigma=128, batch_size=32, temperature=0.8,
+      distance_threshold=100, bucket_size=25, max_steps=6400`, which independently
+      confirms the grid ordering derived from `extract_hparam_combinations`.
 - [ ] REINVENT4's lead row in `BEST_HPARAMS.md` is `pending` and must not be filled from
       anything but a sweep result.
 - [ ] `BEST_HPARAMS.md`'s "Grid → exp index" section is an empty heading. Any `exp-N` in
