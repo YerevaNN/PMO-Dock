@@ -97,6 +97,48 @@ print("config matches BEST_HPARAMS.md: " + ", ".join(f"{k}={v}" for k, v in got.
 PY
 }
 
+# Phase 2 writes leaderboard rows, so it must run ONLY held-out test tasks. The sweep
+# scripts enforce the opposite -- validation tasks only -- and between them no run can
+# land on the wrong side of the split without a job refusing to start.
+#
+# This matters more than it looks. All three Phase 2 scripts were written with
+# `--array=0-4` spanning every target or antitarget pair, which silently included the
+# validation tasks the configuration had just been tuned on. Reporting those as test
+# numbers is a leak that is invisible in the output: the table simply has more columns.
+#
+#   p2_assert_test_task hit  --target braf
+#   p2_assert_test_task lead --target braf --seed-mols "0 1 2"
+#   p2_assert_test_task spec --antitarget 4l00
+p2_assert_test_task() {
+  local category="$1"; shift
+  "$REINVENT_PY" - "$category" "$@" <<'PY'
+import sys
+from benchmark.splits import is_test_task
+
+category, rest = sys.argv[1], sys.argv[2:]
+opts = dict(zip(rest[::2], rest[1::2]))
+target = opts.get("--target")
+antitarget = opts.get("--antitarget")
+mols = [int(x) for x in opts.get("--seed-mols", "").split()] or [None]
+
+bad = []
+for mol in mols:
+    if not is_test_task(category, target=target, seed_mol=mol, antitarget=antitarget):
+        label = f"{target}" if mol is None else f"{target} mol {mol}"
+        bad.append(label if category != "spec" else f"6nzp-{antitarget}")
+if bad:
+    sys.exit(
+        f"REFUSING: these {category} tasks are VALIDATION tasks, not held-out test "
+        f"tasks:\n  " + "\n  ".join(bad) + "\n"
+        "Phase 2 writes leaderboard rows. A validation task reported as a test number is "
+        "a leak,\nand the configuration was tuned on exactly these tasks. Submit only the "
+        "held-out array\nindices -- benchmark/splits.py names them."
+    )
+what = antitarget if category == "spec" else target
+print(f"split check: {category} {what} {mols if mols != [None] else ''} -- held-out test task, OK")
+PY
+}
+
 # One oracle process per array task. Not two: job 500361's 14% single-interpreter penalty
 # was measured for ONE oracle serving 120 cores; at ~24 cores per task this is the same
 # cores-per-oracle regime as that job's 8-process row, which was the fastest it measured.

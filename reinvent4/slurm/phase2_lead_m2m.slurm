@@ -1,16 +1,19 @@
 #!/bin/bash
-# PHASE 2 (test / leaderboard) -- lead, Mol2Mol: 5 targets x 3 start molecules
-# x 2 similarity thresholds (0.4, 0.6) x seeds 0-2 x 1000 calls = 90 runs.
+# PHASE 2 (test / leaderboard) -- lead, Mol2Mol: the NINE HELD-OUT (target, start
+# molecule) pairs x seeds 0-2 x 1000 calls = 27 runs, at delta = 0.6.
 #   sbatch --array=0-4 reinvent4/slurm/phase2_lead_m2m.slurm
-# One array task per target; the 18 runs of that target (3 mols x 2 thresholds x 3 seeds)
-# live inside it. Re-run one target, or one threshold of it:
-#   sbatch --array=0 reinvent4/slurm/phase2_lead_m2m.slurm
-#   sbatch --array=0 reinvent4/slurm/phase2_lead_m2m.slurm --sim_thresholds 0.4
+# One array task per target. The shards are deliberately uneven, because the split is:
+#   parp1, fa7, 5ht1b -> start molecule 2 only      (3 runs each)
+#   braf, jak2        -> start molecules 0, 1, 2    (9 runs each)
 #
-# BOTH THRESHOLDS IN ONE INVOCATION IS CORRECT, not a shortcut: the runner picks the prior
-# per threshold (reinvent_lead_runner.py:m2m_prior_for -- >=0.5 -> .m2m_high, below ->
-# .m2m_medium), so 0.4 and 0.6 are different models and the sweep level exists for that
-# reason. Nothing here has to pin --m2m_prior.
+# CORRECTED 2026-12-05. This script used to run 5 targets x 3 molecules x 2 thresholds =
+# 90 runs. That was wrong twice over. Seed molecules 0 and 1 of parp1/fa7/5ht1b are
+# VALIDATION tasks -- the ones the configuration is tuned on -- so reporting them as test
+# numbers is a leak, and the lead split is by (target, start molecule), not by target.
+# And delta = 0.4 is a transfer study (paper appendix F.3, which reports that
+# configurations tuned at 0.4 do not reliably transfer to 0.6); it appears in no
+# leaderboard column, so running it doubled the cost for nothing. The split now comes
+# from benchmark/splits.py and is enforced below rather than written out by hand.
 #
 # BLOCKED UNTIL THE LEAD CONFIGURATION IS FROZEN. BEST_HPARAMS.md's REINVENT4 lead row is
 # *pending* -- the lead validation sweep has not run (07-validation-to-leaderboard.md).
@@ -64,8 +67,17 @@ TARGETS=(parp1 fa7 5ht1b braf jak2)
 SHARD="${SLURM_ARRAY_TASK_ID:?submit with --array=0-4}"
 TARGET="${TARGETS[$SHARD]:?array index $SHARD is outside 0-4}"
 
-START_MOLS="${START_MOLS:-0 1 2}"
-SIM_THRESHOLDS="${SIM_THRESHOLDS:-0.4 0.6}"
+# The held-out start molecules for THIS target, read from benchmark/splits.py rather than
+# written out here, so the script cannot drift from the split the tests pin.
+export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
+START_MOLS="${START_MOLS:-$(cd "$PROJECT_ROOT" && PYTHONPATH="$PROJECT_ROOT" \
+  "${SCRATCH_ROOT:-/nfs/dgx/raid/chem/$USER}/envs/reinvent4/bin/python" -c \
+  "from benchmark.splits import LEAD_TEST_TASKS
+print(' '.join(str(m) for t, m in sorted(LEAD_TEST_TASKS) if t == '$TARGET'))")}"
+[[ -n "$START_MOLS" ]] || { echo "no held-out start molecules for $TARGET" >&2; exit 2; }
+
+# delta = 0.6 only; see the header. Overridable for an ablation, never for a leaderboard row.
+SIM_THRESHOLDS="${SIM_THRESHOLDS:-0.6}"
 SEEDS="${SEEDS:-0 1 2}"
 BUDGET="${BUDGET:-1000}"
 CONFIG="${CONFIG:-reinvent4/configs/lead_m2m.json}"
@@ -75,10 +87,13 @@ MAX_WORKERS="${MAX_WORKERS:-9}"
 
 TASK_LABEL=lead_m2m
 SHARD_NAME="$TARGET"
-export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
 source "$PROJECT_ROOT/reinvent4/slurm/_phase2_common.sh"
 
 p2_setup_env
+
+# Phase 2 is the mirror image of the sweep guard: there, only validation tasks were
+# allowed; here, only HELD-OUT tasks are.
+p2_assert_test_task lead --target "$TARGET" --seed-mols "$START_MOLS"
 # Replace "- - -" with the frozen lead row from BEST_HPARAMS.md when the sweep has picked
 # one; "-" means "this field is not pinned" and is here only because the row is pending.
 p2_assert_frozen_config "$CONFIG" "${LEAD_SIGMA:--}" "${LEAD_BATCH:--}" "${LEAD_BUCKET:--}"

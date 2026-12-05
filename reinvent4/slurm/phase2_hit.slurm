@@ -1,9 +1,14 @@
 #!/bin/bash
 # PHASE 2 (test / leaderboard) -- hit: 5 targets x seeds 0-9 x 3000 calls = 50 runs.
-#   sbatch --array=0-4 reinvent4/slurm/phase2_hit.slurm
+#   sbatch --array=3-4 reinvent4/slurm/phase2_hit.slurm
 # One array task per target, 10 seeds inside it. A single target can be re-run alone:
-#   sbatch --array=2 reinvent4/slurm/phase2_hit.slurm            # 5ht1b
-#   sbatch --array=2 reinvent4/slurm/phase2_hit.slurm --seeds 7  # just seed 7 of it
+#   sbatch --array=4 reinvent4/slurm/phase2_hit.slurm            # jak2
+#   sbatch --array=4 reinvent4/slurm/phase2_hit.slurm --seeds 7  # just seed 7 of it
+#
+# CORRECTED 2026-12-05: the range is 3-4, NOT 0-4. Indices 0-2 are parp1, fa7 and 5ht1b --
+# the hit VALIDATION targets the configuration was tuned on. Only braf and jak2 are held
+# out (benchmark/splits.py). Submitting 0-4 would have reported tuning tasks as test
+# numbers; the guard below now refuses those indices outright.
 # (trailing args go to the runner and argparse takes the last --seeds, so a repair run
 #  needs no edit to this file.)
 #
@@ -58,7 +63,7 @@
 set -euo pipefail
 
 TARGETS=(parp1 fa7 5ht1b braf jak2)
-SHARD="${SLURM_ARRAY_TASK_ID:?submit with --array=0-4}"
+SHARD="${SLURM_ARRAY_TASK_ID:?submit with --array=3-4}"
 TARGET="${TARGETS[$SHARD]:?array index $SHARD is outside 0-4}"
 
 SEEDS="${SEEDS:-0 1 2 3 4 5 6 7 8 9}"
@@ -75,6 +80,7 @@ export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
 source "$PROJECT_ROOT/reinvent4/slurm/_phase2_common.sh"
 
 p2_setup_env
+p2_assert_test_task hit --target "$TARGET"
 # BEST_HPARAMS.md: REINVENT4 / Hit -> sigma=128, batch_size=32, bucket_size=25, reward geam.
 p2_assert_frozen_config "$CONFIG" 128 32 25
 p2_start_oracle 5200

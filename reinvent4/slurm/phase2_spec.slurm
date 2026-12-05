@@ -1,10 +1,16 @@
 #!/bin/bash
-# PHASE 2 (test / leaderboard) -- spec: 5 antitarget pairs x seeds 0-2 x 3000 calls
-# = 15 runs, 45,000 calls. The most expensive thing in the benchmark.
-#   sbatch --array=0-4 reinvent4/slurm/phase2_spec.slurm
+# PHASE 2 (test / leaderboard) -- spec: the THREE HELD-OUT antitarget pairs x seeds 0-2
+# x 3000 calls = 9 runs, 27,000 calls. The most expensive thing in the benchmark.
+#   sbatch --array=2-4 reinvent4/slurm/phase2_spec.slurm
 # One array task per antitarget pair. A pair can be re-run alone:
 #   sbatch --array=3 reinvent4/slurm/phase2_spec.slurm            # 6nzp_4l00
 #   sbatch --array=3 reinvent4/slurm/phase2_spec.slurm --seeds 1  # just seed 1 of it
+#
+# CORRECTED 2026-12-05: the range is 2-4, NOT 0-4. Indices 0 and 1 are 7uyt and 5ut5, the
+# spec VALIDATION antitargets (benchmark/splits.py). They are also the two that no sweep
+# ever ran, since spec's configuration was inherited from hit -- so including them would
+# have added 18,000 of the benchmark's most expensive oracle calls for columns that do not
+# exist. The guard below refuses them.
 #
 # THE SPLIT, decided here. 02-sizing-pilots.md recommended one job per antitarget pair
 # instead of spec.slurm's single `--time=3-12:00:00` reservation, and left the call to the
@@ -64,7 +70,7 @@
 set -euo pipefail
 
 PAIRS=(6nzp_7uyt 6nzp_5ut5 6nzp_7uyw 6nzp_4l00 6nzp_5khw)
-SHARD="${SLURM_ARRAY_TASK_ID:?submit with --array=0-4}"
+SHARD="${SLURM_ARRAY_TASK_ID:?submit with --array=2-4}"
 PAIR="${PAIRS[$SHARD]:?array index $SHARD is outside 0-4}"
 
 SEEDS="${SEEDS:-0 1 2}"
@@ -79,6 +85,8 @@ export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
 source "$PROJECT_ROOT/reinvent4/slurm/_phase2_common.sh"
 
 p2_setup_env
+# PAIR is "6nzp_<antitarget>"; the split is keyed on the antitarget alone.
+p2_assert_test_task spec --antitarget "${PAIR#6nzp_}"
 # BEST_HPARAMS.md: REINVENT4 / Spec -> sigma=128, batch_size=32, bucket_size=25, reward
 # geam -- INHERITED from hit, not validated (07-validation-to-leaderboard.md, Decision 1).
 # The assertion pins what the leaderboard row claims; it does not endorse the inheritance.
