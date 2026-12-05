@@ -96,19 +96,48 @@ Frozen at `multinomial`; `reinvent4/tests/test_hparam_grids.py` enforces it.
 
 Use `--search_range 0 4` to run a slice while debugging.
 
-## Phase 2 — headline runs
+## Phase 2 — the TEST runs
 
-At the Phase 1 best config, `--reward_type geam`:
+> **CORRECTED 2026-12-05. The table below used to run hit on all five proteins and lead
+> on all fifteen (target, seed molecule) pairs at two similarity thresholds. That was
+> wrong twice over: it would have evaluated on *validation* tasks and reported them as
+> test numbers, and it included a similarity threshold the leaderboard does not use.**
+>
+> PMO-Dock holds out a specific 14 of its 25 tasks (arXiv:2610.19011, Figure 1; the test
+> set is enumerated by the leaderboard's own columns). The split is now encoded in
+> `benchmark/splits.py` and pinned by `benchmark/tests/test_splits.py`, so no run has to
+> read it off a table again:
+>
+> | | test (held out) | validation (tuning) |
+> |---|---|---|
+> | hit | `braf`, `jak2` | `parp1`, `fa7`, `5ht1b` |
+> | lead | seed mol 2 of `parp1`/`fa7`/`5ht1b`, **all three** of `braf` and `jak2` | seed mols 0,1 of `parp1`/`fa7`/`5ht1b` |
+> | spec | `4l00`, `5khw`, `7uyw` | `7uyt`, `5ut5` |
+>
+> Note the lead split is by **(target, seed molecule)**, not by target — the easy thing
+> to get wrong, and what the test pins hardest.
 
-| Task | Targets | Seeds | Budget | Runs |
-|---|---|---|---|---|
-| hit | 5 proteins | 0–9 | 3000 | 50 |
-| spec | 5 antitarget pairs | 0–2 | 3000 | 15 |
-| lead (Mol2Mol) | 5 proteins × 3 start mols × 2 thresholds (0.4, 0.6) | 0–2 | 1000 | 90 |
-| lead (LibInvent) | 14 of 15 seeds × 2 thresholds (0.4, 0.6) | 0–2 | 1000 | 84 |
+At the Phase 1 best config, `--reward_type geam`, δ = 0.6 only:
 
-LibInvent cannot run `5ht1b` start molecule 2 — no R-groups to decorate. Report lead
-LibInvent on 14 of 15 seeds and say so; do not silently average over a smaller set.
+| Task | Tasks | Seeds | Budget | Runs | calls |
+|---|---|---|---|---|---|
+| hit | `braf`, `jak2` | 0–9 | 3000 | 20 | 60,000 |
+| lead (Mol2Mol) | the 9 held-out (target, seed mol) pairs | 0–2 | 1000 | 27 | 27,000 |
+| spec | `6nzp`–{`4l00`,`5khw`,`7uyw`} | 0–2 | 3000 | 9 | 27,000 |
+
+**δ = 0.4 is not a leaderboard setting.** The paper uses δ = 0.6 in its main tables and
+studies 0.4 only as a transfer check (Appendix F.3), which reports that configurations
+tuned at 0.4 do *not* reliably transfer to 0.6. Running it would double lead's cost for
+a number that goes in no column.
+
+**Lead LibInvent is not a leaderboard row.** The leaderboard's nine lead columns are one
+generator per task. The `5ht1b` start-molecule-2 exclusion (no R-groups to decorate)
+applies if LibInvent is run as an *ablation*; it is not part of Phase 2.
+
+The corrected Phase 2 is **56 runs / 114,000 oracle calls**, against the 239 runs the old
+table implied. Spec dominates the cost despite being 9 runs: at 14.7× hit's per-call cost
+it is roughly 6.6–15 full-machine hours against hit's 1.0 and lead's 0.6, so **it wants
+its own job shape rather than one derived from hit's.**
 
 Metrics come from `benchmark/metrics/task_metrics.py` unchanged: hit rate for hit, best
 docking among constraint-passers for lead, mean top-10 margin for spec.

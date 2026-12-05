@@ -87,6 +87,15 @@ case "$TASK" in
 esac
 shift || true
 
+# The sweep target is overridable because PMO-Dock selects a configuration by its MEAN
+# over the validation tasks in a category, not from one task (arXiv:2610.19011 section
+# 3.2; the split is in benchmark/splits.py). Hard-coding parp1 is how the first hit
+# sweep came to cover one of the three hit validation targets.
+#
+# Only VALIDATION tasks may be swept. Tuning on a held-out task would invalidate the
+# leaderboard row, so the override is checked against the split rather than trusted.
+ORACLE_NAME="${ORACLE_NAME_OVERRIDE:-$ORACLE_NAME}"
+
 SHARD="${SLURM_ARRAY_TASK_ID:?this script must be submitted with --array}"
 COMBOS_PER_TASK="${COMBOS_PER_TASK:-3}"
 SEEDS="${SEEDS:-0 1 2}"
@@ -135,6 +144,24 @@ mkdir -p "$ORACLE_LOG_DIR"
 ORACLE_LOG="$ORACLE_LOG_DIR/${SLURM_ARRAY_JOB_ID:-local}_${SHARD}.oracle.log"
 
 cd "$PROJECT_ROOT"
+
+# Only VALIDATION tasks may be swept: tuning on a held-out task would invalidate the
+# leaderboard row, so an overridden target is checked against benchmark/splits.py rather
+# than trusted. Runs before the oracle starts, so a bad target costs seconds, not hours.
+if [[ -n "${ORACLE_NAME_OVERRIDE:-}" && "$TASK" == "hit" ]]; then
+  "$REINVENT_PY" - "$ORACLE_NAME" <<'PYCHECK' || exit 2
+import sys
+from benchmark.splits import HIT_TEST_TARGETS, HIT_VALIDATION_TARGETS
+t = sys.argv[1]
+if t in HIT_TEST_TARGETS:
+    sys.exit(f"REFUSING: {t!r} is a HELD-OUT TEST target. Sweeping it would invalidate "
+             f"the leaderboard row. Validation targets: {list(HIT_VALIDATION_TARGETS)}")
+if t not in HIT_VALIDATION_TARGETS:
+    sys.exit(f"REFUSING: {t!r} is not a hit validation target "
+             f"({list(HIT_VALIDATION_TARGETS)}).")
+print(f"split check: {t} is a hit validation target -- OK")
+PYCHECK
+fi
 "$ORACLE_PY" benchmark/docking_oracle/oracle_app.py --host 127.0.0.1 --port "$PORT" \
   > "$ORACLE_LOG" 2>&1 &
 ORACLE_PID=$!
