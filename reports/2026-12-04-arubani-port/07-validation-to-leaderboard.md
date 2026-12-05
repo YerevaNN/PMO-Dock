@@ -103,44 +103,64 @@ and **false of `PenalizeSameSmiles`**, which does not bucket. The split grid sid
 this without needing the test relaxed: neither grid has `type` and a non-filling
 `bucket_size` as axes simultaneously, so both pass the test as written.
 
-## STOP — the oracle is not running the paper's docking protocol
+## WITHDRAWN — the oracle *does* run the paper's docking protocol
 
-**Found 2026-12-05 while checking the lead metric against the paper
-([arXiv:2610.19011](https://arxiv.org/abs/2610.19011), PMO-Dock's own paper).**
+**An earlier version of this file claimed hit and lead were docked at the wrong
+exhaustiveness. That claim was wrong and is withdrawn in full.**
 
-| task | paper | this oracle | match? |
+It came from a subagent's text extraction of the paper's HTML. The HTML renders every
+number twice — once as MathML presentation markup, once as a TeX `<annotation>` — so
+plain tag-stripping turns "exhaustiveness 1" into "11" and "exhaustiveness 8" into "88".
+The subagent noticed the "88" artifact and corrected for it, did not notice the same
+artifact in "11", and I repeated the conclusion without checking the raw bytes.
+
+The raw markup, read directly:
+
+- `with low exhaustiveness ( 1</mn` — hit and lead
+- `score computed at exhaustiveness 1`
+- `scores from three independent runs at exhaustiveness 8` — spec
+- Appendix H.1's title: *"Limited scoring-function precision at exhaustiveness 1"*
+
+| task | paper | this oracle | |
 |---|---|---|---|
-| hit | QuickVina **exhaustiveness 11** | **1** (`docking.py:30`, `DEFAULT_HIT_EXHAUSTIVENESS`) | **NO** |
-| lead | QuickVina **exhaustiveness 11** | **1** (same constant — the 5 hit targets) | **NO** |
-| spec | 3 independent runs at **exhaustiveness 8** | 3 repeats at 8 (`DEFAULT_SPEC_EXHAUSTIVENESS`, `DEFAULT_ANTITARGET_DOCK_REPEATS`) | yes |
+| hit | exhaustiveness **1** | 1 (`DEFAULT_HIT_EXHAUSTIVENESS`) | ✓ |
+| lead | exhaustiveness **1** | 1 | ✓ |
+| spec | 3 runs at **8** | 3 repeats at 8 | ✓ |
 
-Exhaustiveness is the number of independent Monte-Carlo search runs QuickVina does per
-ligand. At 1 there is a single run, so the reported affinity is the best of one attempt
-rather than the best of eleven. **Lower exhaustiveness systematically under-scores
-molecules**, and the paper measures this itself: its Appendix H.1 tables hit rate at
-exhaustiveness 11 against 8 and reports lower values at the lower setting. We are at 1.
+**So the oracle matches the benchmark on all three, the hit sweep's 6.40 % is
+leaderboard-comparable, and the cost model in the table above stands.** The lesson is
+cheap to state and was nearly expensive: a claim that invalidates existing results
+deserves primary-source verification before it is reported, not after.
 
-Nothing in this repo or in any report justifies the choice against the paper. It is
-recorded everywhere as a fact of the oracle — `01-phase0-smoke-passed.md`,
-`02-sizing-pilots.md`, `04-resource-utilisation.md` all state "exhaustiveness 1" without
-once comparing it to the protocol the numbers are meant to join.
+## What the paper actually changes — the validation/test split
 
-**What this costs, concretely:**
+PMO-Dock holds out **14 of its 25 tasks**. Nothing in this repo encoded that, and
+`04-experiment-plan.md`'s Phase 2 would have evaluated on validation tasks and reported
+them as test numbers. The split is read off the leaderboard figure, whose columns name
+every test task:
 
-1. **The hit sweep's 6.40 % is not a leaderboard-comparable number.** It is a hit rate at
-   exhaustiveness 1. The paper's leaderboard is at 11.
-2. **It is why the lead task is only just satisfiable.** Job `500362` clears the parp1
-   docking floor with **3 molecules out of 1000**, topping out at 10.100 against a floor
-   of 10.00. A protocol that under-scores every molecule is exactly what would squeeze a
-   task down to a 3-in-1000 margin, and it means the lead sweep will separate its arms on
-   a handful of molecules rather than on a comfortable distribution.
-3. **It invalidates the cost model in the table above.** Every per-call cost here was
-   measured at exhaustiveness 1. Raising hit and lead to 11 multiplies their docking work
-   by roughly 11×, so hit's test run is not 2.6 machine-hours and lead's is not 2.1.
-   Spec is unaffected — it already matches.
+| category | test (held out) | validation (tuning) |
+|---|---|---|
+| hit (5) | `braf`, `jak2` | `parp1`, `fa7`, `5ht1b` |
+| lead (15) | seed mol 2 of `parp1`/`fa7`/`5ht1b`; **all three** of `braf`, `jak2` | seed mols 0,1 of `parp1`/`fa7`/`5ht1b` |
+| spec (5) | `4l00`, `5khw`, `7uyw` | `7uyt`, `5ut5` |
 
-**Nothing further should be submitted for hit or lead until this is settled.** Spec's
-protocol is correct and its runs are unaffected.
+The lead split is by **(target, seed molecule)**, not by target. It now lives in
+`benchmark/splits.py`, pinned by eleven tests in `benchmark/tests/test_splits.py`
+(**job `500366`, 59 passed**).
+
+**Two consequences for work already done:**
+
+1. **Phase 2 shrinks from 239 runs to 56** — hit 2 targets × 10 seeds, lead 9 held-out
+   pairs × 3 seeds at δ=0.6 only, spec 3 pairs × 3 seeds. δ=0.4 is a transfer study
+   (Appendix F.3, which finds settings tuned at 0.4 do *not* transfer to 0.6), not a
+   leaderboard column.
+2. **The hit sweep is not yet a valid selection.** The protocol selects by *"mean
+   performance on the other validation tasks in the same category"* — for hit that is
+   parp1 **and** fa7 **and** 5ht1b. We swept parp1 alone, because
+   `sweep_array.slurm` hard-coded it. The target is now overridable and refuses any
+   non-validation target (verified: it refuses `braf`). **Job `500367`** is the fa7
+   sweep, 12 combinations × 3 seeds; 5ht1b follows.
 
 ## The question that gates the lead sweep — job `500362`
 
@@ -228,9 +248,16 @@ exhaustiveness discrepancy above puts in doubt.
 
 ## Open
 
-- [ ] **The exhaustiveness discrepancy above — this blocks everything for hit and lead.**
-      Either the oracle moves to the paper's 11, or the departure is deliberate and must
-      be stated wherever these numbers appear. It cannot stay unnoticed.
+- [ ] **The hit sweep must cover all three validation targets before a config is frozen.**
+      parp1 done (`500294`+`500310`), fa7 running (`500367`), 5ht1b not yet submitted.
+      The `BEST_HPARAMS.md` hit row is provisional until the mean over the three picks a
+      configuration.
+- [ ] **Spec's validation tasks are `7uyt` and `5ut5`, not the test pairs.** The decision
+      to inherit spec's config from hit stands, but if it is ever revisited, the sweep
+      must run on those two and no others.
+- [ ] **Spec needs its own job shape.** At 14.7x hit's per-call cost it is ~6.6-15
+      full-machine hours for 9 test runs, against hit's 1.0 for 20 — sizing it by analogy
+      with hit is how a 3.5-day reservation gets written.
 - [ ] Job `500362`'s verdict, and the lead sweep design that follows from it.
 - [ ] Phase 2 job shapes — delegated to the experiment-designer against the measured
       ceiling; `02-sizing-pilots.md` recommends splitting spec into one job per
