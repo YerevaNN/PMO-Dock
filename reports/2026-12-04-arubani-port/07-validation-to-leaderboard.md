@@ -839,9 +839,18 @@ COMBOS_PER_TASK=1 SEEDS="3 4 5 6 7 8 9" ORACLE_NAME_OVERRIDE=parp1 \
   sbatch --array=0-11%4 --time=3:00:00 reinvent4/slurm/sweep_array.slurm hit
 ```
 
-**Not yet submitted.** The GPU queue is the binding constraint, not the CPU budget: all
-8 A100s are allocated and `500428` (the lead screen) has been PENDING on `(Priority)`
-since 2026-12-05. Each of these 36 tasks needs a card.
+**Submitted 2026-12-06** on the user's go-ahead, one array per validation target:
+`500437` (parp1), `500438` (fa7), `500439` (5ht1b), each `--array=0-11%1 --time=3:00:00`.
+All PENDING on `(Priority)`; all 8 A100s are held by other users, and `500428` (the lead
+screen) has been pending since 2026-12-05. Each of these 36 tasks needs a card.
+
+**Why `%1` per array and not `%4`.** The QOS caps the user at 128 CPUs, so at 32 CPUs per
+task only four tasks run at once *in total*, across every job. A per-array `%N` cannot
+express a global cap, and three arrays at `%4` would request twelve. `%1` each requests
+three — explicitly under the cap, and deliberately one slot short of it, so `500428` keeps
+a CPU slot and a GPU rather than being crowded out by work submitted after it. The lead
+screen blocks the lead leaderboard row and has waited longest. The cost is wall-clock:
+twelve waves of ~1.1 h, three arrays abreast, is ~13 h rather than ~10 h.
 
 ### What this does *not* change
 
@@ -886,9 +895,10 @@ rather than hiding it.
 
 ### Open items this adds
 
-- [ ] **Run the seeds 3–9 hit pass** (36 array tasks, ~10 h wall once GPUs free). Until
-      it lands, the hit row in `BEST_HPARAMS.md` is selected on 3 of 10 seeds and must be
-      described that way.
+- [ ] **Seeds 3–9 hit pass is queued, not finished** — `500437` / `500438` / `500439`,
+      36 array tasks, all PENDING as of 2026-12-06. Until they land and are checked, the
+      hit row in `BEST_HPARAMS.md` is selected on 3 of 10 seeds and must be described
+      that way. Submitted is not run, and run is not verified.
 - [ ] **Re-run `tools/select_hit_config.py` over all ten seeds** and compare the argmax
       with `exp-1`. If it moves, the blocked ANOVA in `BEST_HPARAMS.md` is re-run too;
       `batch_size` at F = 4.73, p = 0.032 is the only effect with any support and would
