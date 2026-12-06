@@ -23,6 +23,31 @@
 # delta = 0.6 ONLY. 0.4 is a transfer study (paper appendix F.3) and goes in no
 # leaderboard column; running it would double the cost for nothing. --sim_thresholds
 # defaults to [0.6] in the runner and is not overridden here.
+# SCREEN USE (the mechanism screen, lead/screen_hparams.yaml) -- added 2026-12-07.
+# This script is the generator sweep's, but it is fully parameterised, so the mechanism
+# screen reuses it rather than duplicating the split guard, which is safety-critical and
+# must not be allowed to diverge in a copy. Submit it with:
+#
+#   GRID=lead/screen_hparams.yaml COMBOS_PER_TASK=1 \
+#     sbatch --array=0-7%4 --time=20:00:00 --job-name=rv4_lead_screen \
+#     reinvent4/slurm/lead_sweep_array.slurm
+#
+# WHY THOSE NUMBERS.
+#   --array=0-7    8 grid points, one per array task. COMBOS_PER_TASK=1 keeps each task
+#                  to 1 combo x 6 validation tasks x 3 seeds = 18 runs = 18,000 calls.
+#   %4             FORCED, not cosmetic: 8 x 32 CPUs is 256 against the QOS cap of 128.
+#                  Four abreast is exactly the cap, in two waves.
+#   --time=20:00:00  Job 500416 measured 0.344 calls/s aggregate for 6 concurrent runs on
+#                  32 CPUs. This shape runs 9 (the VRAM cap below). Taking the measured
+#                  aggregate WITHOUT assuming it scales with workers -- the pessimistic
+#                  read -- 18,000 / 0.344 = 14.5 h; if it scales linearly it is 9.7 h.
+#                  20 h is 1.4x the pessimistic figure. The default 7 h does NOT hold:
+#                  that number sizes a 6-run screen, and 500416 FAILED on walltime at it.
+#   Logs still land under slurm_logs/rv4_lead_sweep/ regardless of --job-name.
+#
+# This walltime is sized from a SATURATED baseline. Both screened mechanisms exist to cut
+# duplication, so the gated and warmed arms should come in faster -- the estimate is an
+# upper bound for them and a fair one only for exp-0.
 #SBATCH --job-name=rv4_lead_sweep
 #SBATCH --partition=a100
 #SBATCH --nodes=1

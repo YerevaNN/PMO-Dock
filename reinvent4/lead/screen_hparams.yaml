@@ -1,0 +1,72 @@
+# MECHANISM SCREEN for REINVENT4 Mol2Mol on lead tasks.
+#
+# This is NOT the generator grid in `hparams.yaml`. Every generator knob is frozen here
+# at the shipped `lead_m2m.json` value, and the three axes below are the two new
+# mechanisms plus the diversity filter they interact with. 2 x 2 x 2 = 8 combinations.
+#
+# WHY A SEPARATE, SMALLER GRID. Crossing these three axes with the 48-point generator
+# grid is 384 combinations = 6912 runs at 6 validation tasks x 3 seeds, which at the only
+# measured lead throughput (job 500416: 0.344 calls/s per 32-core job) is months. Tuning
+# 48 generator points for a mechanism that may be inert is the wrong order of work: screen
+# the mechanisms at one generator point first, expand only around what moves.
+#
+# This grid is 8 x 6 tasks x 3 seeds = 144 runs = 144,000 oracle calls.
+#
+# `exp = 4*warmup_i + 2*gate_i + bucket_i`, so exp-0 is the BASELINE: it is
+# `lead_m2m.json` exactly as shipped, the configuration of jobs 500401 and 500416. A
+# screen whose control arm is not literally the current method cannot attribute anything.
+#
+# Rationale, axis by axis:
+#
+#   _warmup.enabled -- a similarity-only first stage, run before any docking. Costs ZERO
+#       oracle budget (the benchmark counts one call per distinct molecule sent to the
+#       docking service; Tanimoto is free) and moves the agent into the lead's
+#       neighbourhood before the budgeted stage starts. The `off` arm is what makes the
+#       `on` arm attributable. Termination is fixed, not swept -- see
+#       `runner_common.WARMUP_DEFAULTS` -- so this is a 2-level axis, not a length sweep.
+#       NOTE the arms are not equal in WALL-CLOCK: the warm-up is free in budget but its
+#       sampling steps are real time. That is legitimate under the benchmark's budget
+#       semantics and is stated in the write-up rather than hidden.
+#
+#   dock_gate -- refuse to dock a molecule below this Tanimoto similarity to the lead.
+#       0.0 disables it and is the control. 0.4 is saturn's own similarity floor
+#       (saturn/oracles/docking/geam_oracle.py:305, `similarity_range = [0.4, 1.0]`), so
+#       the value is borrowed from a method already in this benchmark rather than
+#       invented. DELIBERATELY NOT 0.6: gating at the task threshold would discard the
+#       sim-0.5-with-a-strong-dock molecules, which are exactly the informative ones.
+#       Gated molecules cost a STEP but no BUDGET, so a gated arm can bind on `max_steps`
+#       where the control does not -- `gate_stats.json` beside each history.csv records
+#       seen/blocked counts so that is measured rather than assumed.
+#
+#   diversity_filter.bucket_size -- kept as an axis, per the standing decision recorded
+#       in hparams.yaml. 1000 equals the lead budget, so the bucket can never fill and
+#       the filter is INERT by construction; 25 is the old behaviour. It belongs in this
+#       grid rather than the generator one because it interacts with the warm-up
+#       specifically: Mol2Mol analogues largely share the lead's Murcko scaffold, so they
+#       land in ONE bucket, and the warm-up drives the agent into that bucket faster.
+#       (`apply_warmup_stage` forces `purge_memories: true` so the warm-up cannot hand
+#       the scoring stage a pre-filled bucket. That is a no-op for the single-stage arms.)
+#       Metrics are unaffected either way: comp_pmodock writes history.csv BEFORE the
+#       filter touches the score. This degrades optimization, not measurement.
+#
+# Frozen here, and why: sigma 128 (hit measured this axis null, F=0.30, p=0.741, and 128
+# is the shipped default), batch_size 64 (hit weakly favoured 32, but lead is wall-clock
+# bound and halving the batch doubles the steps per oracle call -- the trade goes the
+# other way here, and this is UNMEASURED on lead), distance_threshold 100 and temperature
+# 1.0 (both at the shipped value, so the control arm is the real control).
+#
+# Deliberately absent: sample_strategy -- NEVER a grid axis, see hparams.yaml.
+
+_warmup:
+  enabled: [false, true]
+
+stage:
+  - scoring:
+      component:
+        - PMODock:
+            endpoint:
+              - params:
+                  dock_gate: [0.0, 0.4]
+
+diversity_filter:
+  bucket_size: [1000, 25]

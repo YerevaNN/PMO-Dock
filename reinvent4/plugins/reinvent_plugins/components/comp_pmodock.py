@@ -37,6 +37,7 @@ from __future__ import annotations
 
 __all__ = ["PMODock"]
 
+import json
 import logging
 import os
 import threading
@@ -121,6 +122,15 @@ class Parameters:
     sim_thr: List[float] = None
     oracle_url: List[str] = None
     vina_seed: List[int] = None
+    # Lead task only: refuse to DOCK a molecule whose Tanimoto similarity to the lead is
+    # below this. Gated molecules score 0 and cost no oracle call, because the budget is
+    # defined over molecules actually sent to the docking service. 0.0 disables the gate
+    # and is the default, so every existing config keeps its current behaviour.
+    #
+    # Deliberately NOT defaulted to sim_thr (0.6): a molecule at 0.5 similarity with a
+    # strong dock is information we want, and gating at the task threshold would discard
+    # exactly those. The gate is a budget guard, not a second copy of the constraint.
+    dock_gate: List[float] = None
 
 
 @add_tag("__component")
@@ -137,6 +147,13 @@ class PMODock:
         self.lead_smiles = (params.lead_smiles or [""])[0]
         self.sim_thr = float((params.sim_thr or [DEFAULT_SIM_THRESHOLD])[0])
         self.vina_seed = int((params.vina_seed or [0])[0])
+        self.dock_gate = float((params.dock_gate or [0.0])[0])
+        if not 0.0 <= self.dock_gate <= 1.0:
+            raise ValueError(f"dock_gate must be in [0, 1], got {self.dock_gate}")
+        # Counters for interpreting a gated arm: without them a low call-rate run is
+        # indistinguishable from a stalled one.
+        self.gate_seen = 0
+        self.gate_blocked = 0
 
         if self.reward_type not in ("geam", "hit"):
             raise ValueError(f"reward_type must be 'geam' or 'hit', got {self.reward_type!r}")
@@ -221,6 +238,7 @@ class PMODock:
 
     def __call__(self, smilies: List[str]) -> ComponentResults:
         canonical = [self._canonical(s) for s in smilies]
+        gated = self._gated(canonical)
 
         with self._lock:
             if self.calls >= self.budget:
@@ -228,6 +246,8 @@ class PMODock:
             fresh: list[str] = []
             for c in canonical:
                 if c is None or c in self._scored or c in self._in_flight:
+                    continue
+                if c in gated:
                     continue
                 if self.calls + len(fresh) >= self.budget:
                     break
@@ -248,11 +268,10 @@ class PMODock:
                 self._append_history(self.calls, smi, raw[smi])
             self._in_flight.difference_update(fresh)
             exhausted = self.calls >= self.budget
+            # After the accounting, so the recorded call count is the current one.
+            self._write_gate_stats()
 
-        scores = np.array(
-            [self._scored.get(c, np.nan) if c is not None else np.nan for c in canonical],
-            dtype=float,
-        )
+        scores = np.array([self._score_of(c, gated) for c in canonical], dtype=float)
 
         if exhausted:
             # Flush first: the history is the experiment, the run is not.
@@ -266,6 +285,66 @@ class PMODock:
             return None
         mol = Chem.MolFromSmiles(smiles)
         return Chem.MolToSmiles(mol) if mol is not None else None
+
+    def _score_of(self, canonical: Optional[str], gated: set) -> float:
+        """Score a molecule of this batch, distinguishing the three ways it can lack one.
+
+        NaN means "no information" (unparsable, or budget ran out mid-batch) and REINVENT4
+        masks it out of the update. A gated molecule is different: we know it is too far
+        from the lead to be worth docking, and 0.0 is a real training signal telling the
+        agent so.
+        """
+        if canonical is None:
+            return float("nan")
+        if canonical in self._scored:
+            return self._scored[canonical]
+        if canonical in gated:
+            return 0.0
+        return float("nan")
+
+    def _gated(self, canonical: List[Optional[str]]) -> set:
+        """Molecules too dissimilar to the lead to spend a docking call on.
+
+        Similarity is computed with the SAME fingerprint as the reward and the metric
+        (`GetMorganFingerprintAsBitVect(mol, 2, 2048)`), so the gate cannot disagree with
+        the quantity it is gating on. It costs no oracle budget -- that is the point.
+        """
+        if self.dock_gate <= 0.0 or self.lead_fp is None:
+            return set()
+
+        with self._lock:
+            unseen = [c for c in dict.fromkeys(canonical) if c is not None and c not in self._scored]
+        if not unseen:
+            return set()
+
+        fps = [Chem.AllChem.GetMorganFingerprintAsBitVect(Chem.MolFromSmiles(c), 2, 2048)
+               for c in unseen]
+        sims = Chem.AllChem.DataStructs.BulkTanimotoSimilarity(self.lead_fp, fps)
+        blocked = {c for c, s in zip(unseen, sims) if s < self.dock_gate}
+
+        with self._lock:
+            self.gate_seen += len(unseen)
+            self.gate_blocked += len(blocked)
+        return blocked
+
+    def _write_gate_stats(self) -> None:
+        """Record gate activity beside the history, so a gated arm stays interpretable.
+
+        Rewritten every batch rather than at exit: a run killed by walltime still leaves
+        a usable record, which is exactly the case we need to diagnose.
+        """
+        if self.dock_gate <= 0.0:
+            return
+        path = os.path.join(os.path.dirname(os.path.abspath(self.history_path)), "gate_stats.json")
+        payload = {
+            "dock_gate": self.dock_gate,
+            "sim_thr": self.sim_thr,
+            "seen": self.gate_seen,
+            "blocked": self.gate_blocked,
+            "oracle_calls": self.calls,
+        }
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2)
 
     def _score_batch(self, smiles: List[str]) -> dict:
         mols = [Chem.MolFromSmiles(s) for s in smiles]

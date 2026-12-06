@@ -127,8 +127,17 @@ def expand_hparams(base_config: dict, hparam_path: str) -> list[dict]:
 
 
 def pmodock_params(config: dict) -> dict:
-    """Return the mutable PMODock endpoint params dict of stage 0."""
-    return config["stage"][0]["scoring"]["component"][0]["PMODock"]["endpoint"][0]["params"]
+    """Return the mutable PMODock endpoint params dict of the scoring stage.
+
+    Searches for the stage that actually carries PMODock rather than assuming stage 0.
+    Lead runs may prepend a similarity-only warm-up stage (see ``apply_warmup_stage``),
+    which scores no oracle calls and has no PMODock component at all.
+    """
+    for stage in config["stage"]:
+        for component in stage["scoring"]["component"]:
+            if "PMODock" in component:
+                return component["PMODock"]["endpoint"][0]["params"]
+    raise KeyError("no PMODock component in any stage of this config")
 
 
 def set_budget(config: dict, budget: int, *, steps_slack: int = MAX_STEPS_SLACK) -> None:
@@ -141,10 +150,92 @@ def set_budget(config: dict, budget: int, *, steps_slack: int = MAX_STEPS_SLACK)
     """
     for stage in config["stage"]:
         for component in stage["scoring"]["component"]:
-            for endpoint in component["PMODock"]["endpoint"]:
+            # A warm-up stage scores on similarity alone and has no budget to set.
+            for endpoint in component.get("PMODock", {}).get("endpoint", []):
                 endpoint["params"]["budget"] = budget
     batch_size = max(1, int(config["parameters"].get("batch_size", 64)))
     config["stage"][-1]["max_steps"] = math.ceil(budget / batch_size) * steps_slack
+
+
+# Reserved key carrying the warm-up spec through `expand_hparams`. REINVENT4's own
+# GlobalConfig is `extra="forbid"`, so this MUST be removed before the config is written;
+# `apply_warmup_stage` pops it. The warm-up is still fully recorded in config.json -- as
+# the extra stage it becomes, which is better provenance than a flag.
+WARMUP_KEY = "_warmup"
+
+WARMUP_DEFAULTS = {
+    "enabled": False,
+    # Mean batch Tanimoto to the lead at which the warm-up has done its job. Above the
+    # 0.6 task threshold with margin, below the point where the agent has collapsed onto
+    # the lead itself (which is the argmax of a similarity-only objective).
+    "max_score": 0.65,
+    # NOT the schema default of 50: SimpleTerminator cannot fire below min_steps, so 50
+    # would make the band condition dead for the whole plausible length of the warm-up.
+    "min_steps": 5,
+    # Safety net only. Unmeasured -- no sampling-only step rate exists yet.
+    "max_steps": 300,
+}
+
+
+def apply_warmup_stage(config: dict, lead_smiles: str) -> dict:
+    """Prepend a similarity-only warm-up stage, and strip the spec key.
+
+    The warm-up scores on Tanimoto similarity to the lead ALONE. It therefore spends no
+    oracle budget -- the benchmark counts one call per distinct molecule sent to the
+    docking service -- while moving the agent's output distribution into the lead's
+    neighbourhood before the budgeted stage begins. Returns the resolved spec so the
+    caller can record it; call AFTER `set_budget`, which assumes the last stage is the
+    scoring one.
+
+    Scoring uses our own `LeadSimilarity`, NOT REINVENT4's `TanimotoSimilarity`. Even
+    asked for radius 2 without counts or features, upstream returns unfolded fingerprints
+    and disagrees with the benchmark's 2048-bit folded ECFP4 in the near-zero tail
+    (measured, job 500441; see comp_lead_similarity.py). Warming the agent toward a
+    similarity the task does not score would be a silent null result.
+    """
+    spec = {**WARMUP_DEFAULTS, **(config.pop(WARMUP_KEY, None) or {})}
+    if not spec["enabled"]:
+        return spec
+    if not lead_smiles:
+        raise ValueError("the warm-up stage scores similarity to a lead; none was given")
+
+    # A global diversity filter is shared across stages and, with purge_memories false,
+    # its memories are RETAINED between them (run_staged_learning.py:274-285). The
+    # warm-up drives the agent straight into the lead's own Murcko scaffold, so it would
+    # fill that bucket and hand the scoring stage a filter that is already full -- the
+    # warm-up arms would be crippled by construction rather than by the mechanism under
+    # test. Purging is a no-op for the single-stage arms, so this costs the comparison
+    # nothing.
+    config["parameters"]["purge_memories"] = True
+
+    seed_dir = os.path.dirname(os.path.abspath(pmodock_params(config)["history_path"]))
+    config["stage"].insert(
+        0,
+        {
+            "chkpt_file": os.path.join(seed_dir, "warmup.chkpt"),
+            "termination": "simple",
+            "max_score": float(spec["max_score"]),
+            "min_steps": int(spec["min_steps"]),
+            "max_steps": int(spec["max_steps"]),
+            "scoring": {
+                "type": "arithmetic_mean",
+                "component": [
+                    {
+                        "LeadSimilarity": {
+                            "endpoint": [
+                                {
+                                    "name": "sim_to_lead",
+                                    "weight": 1.0,
+                                    "params": {"lead_smiles": [lead_smiles]},
+                                }
+                            ]
+                        }
+                    }
+                ],
+            },
+        },
+    )
+    return spec
 
 
 def check_budget_spent(history_csv: str, budget: int) -> str | None:

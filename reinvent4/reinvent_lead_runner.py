@@ -49,6 +49,7 @@ from benchmark.actives_loader import lead_seed_smiles  # noqa: E402
 from benchmark.experiment_utils import get_job_dir, get_log_dir  # noqa: E402
 from reinvent4.runner_common import (  # noqa: E402
     SEEDED_MAX_STEPS_SLACK,
+    apply_warmup_stage,
     check_budget_spent,
     expand_hparams,
     infer_n_gpus,
@@ -255,6 +256,11 @@ def main() -> None:
                         set_budget(
                             cfg, args.max_oracle_calls, steps_slack=SEEDED_MAX_STEPS_SLACK
                         )
+                        # AFTER set_budget, which assumes the last stage is the scoring
+                        # one. Always called, enabled or not: it also strips the reserved
+                        # `_warmup` key, which REINVENT4's extra="forbid" config would
+                        # otherwise reject.
+                        apply_warmup_stage(cfg, lead)
 
                         jobs.append((write_config(cfg, os.path.join(seed_dir, "config.json")), seed))
 
