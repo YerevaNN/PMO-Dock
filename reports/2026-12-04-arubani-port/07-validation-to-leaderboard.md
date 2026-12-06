@@ -748,3 +748,151 @@ coverage of the space.
 - [ ] `BEST_HPARAMS.md`'s "Grid → exp index" section is an empty heading. Any `exp-N` in
       the REINVENT4 rows is undecodable without it; the hit grid's order is recorded in
       `/nfs/dgx/raid/chem/gor/results/reinvent4/hit/2026-12-04-hparam/README.md` instead.
+
+---
+
+## The hit sweep ran three seeds where the paper fixes ten
+
+**Machine:** `arubani`. **Date:** 2026-12-06. **Source:** arXiv:2610.19011v2 (revised
+2026-11-09), full text fetched from `https://arxiv.org/html/2610.19011v2`.
+**Verified by:** SLURM job `500436` — 170 passed, 3 skipped.
+
+The user's challenge was that the hit validation seeds looked wrong. They are. This
+supersedes the claim made one section above — *"the tuning seed count is not stated"* —
+which was wrong. The paper states it, in the place where it states the oracle budget.
+
+### What the paper says
+
+Section 2.1, closing the hit-generation task definition immediately after `B = 3000`:
+
+> We run each algorithm with ten random seeds and report the average metric.
+
+Sections 2.2 and 2.3 carry the same sentence with **three** for lead optimization and for
+specificity. Appendix E.1 restates the same counts as `|S| = 10` for hit and `|S| = 3`
+for lead and specificity, for the bootstrap intervals.
+
+The sentence sits in the **task definition**, not in the evaluation section. Nothing in
+the paper licenses a smaller count for tuning: Appendix I.1 (*Hyperparameter Sweep
+Details*) says only that sweeps were run "independently on every validation task" and
+"all tuning was confined to validation tasks", leaving the per-run protocol to section 2.
+
+### What we ran
+
+| | paper | our hit sweep | our Phase 2 |
+|---|---|---|---|
+| seeds | 10 | **3** (0, 1, 2) | 10 — `phase2_hit.slurm:69` |
+| budget | 3000 | 3000 | 3000 |
+
+Confirmed on disk: every `history.csv` under `results/sweeps/hit-500367` and
+`hit-500382` lives in `seed-0`, `seed-1` or `seed-2`, 24 of each per job. Jobs `500294`
+and `500310` (parp1) are the same shape. 108 runs = 12 combinations × 3 targets × 3 seeds.
+
+So the configuration frozen in `BEST_HPARAMS.md` was **selected on a three-seed mean and
+will be reported as a ten-seed mean** — a different statistic, and the noisier one. Given
+that the whole grid spans 0.90 points inside a 1.38-point seed sd, selecting on one third
+of the seeds is exactly the condition under which a flat landscape gets ranked by noise.
+
+### Why it was not caught
+
+Two causes, both fixed:
+
+1. **`benchmark/splits.py` named the constants `HIT_TEST_SEEDS` / `LEAD_TEST_SEEDS` /
+   `SPEC_TEST_SEEDS`.** The `_TEST_` infix asserted something the paper does not: that
+   the count binds test runs only. `sweep_array.slurm` then carried its own
+   `SEEDS="${SEEDS:-0 1 2}"` default for *both* tasks it supports. Renamed to
+   `HIT_SEEDS` / `LEAD_SEEDS` / `SPEC_SEEDS`, with the history in a comment.
+2. **`test_paper_conformance.py` had no seed assertion at all.** It pinned
+   exhaustiveness, budgets, constraints, thresholds and metrics — and the file's own
+   docstring claims it holds "every constant the paper fixes". A budget test with no
+   seed test checks half of "B calls × S seeds". Added
+   `test_seed_counts` and `test_sweep_scripts_default_to_the_paper_seed_count`; the
+   second reads the `#SBATCH` script itself, because that is the layer where it broke —
+   the Python constants were right the whole time.
+
+`sweep_array.slurm` now defaults per task: ten seeds for `hit`, three for `spec`.
+`hit_sweep.slurm` (the parp1-only pilot behind `500294`/`500310`) is annotated as
+superseded rather than changed; it is the record of what ran.
+
+### What it costs to complete the grid
+
+The existing 108 runs are not wasted — they are seeds 0–2 of the ten. Completing the
+grid is a **seeds 3–9 pass**: 7 seeds × 12 combinations × 3 validation targets = **252
+runs × 3000 calls = 756,000 hit oracle calls**.
+
+Sized from measurement, not estimate. Job `500367` (fa7) ran 4 array tasks at 32 CPUs,
+9 runs of 3000 calls each, in 1:22–1:24 per task; `500382` (5ht1b) in 1:22–1:32. That is
+27,000 calls per ~1.4 h at 32 CPUs. The seeds-3–9 pass at `COMBOS_PER_TASK=1` is 7 runs
+(21,000 calls) per array task, 12 tasks per target, 36 tasks:
+
+| | value | basis |
+|---|---|---|
+| per array task | ~1.1 h | 21,000 calls at `500367`'s measured rate |
+| concurrency | 4 | 32 CPUs × 4 = 128, the QOS `cpu` cap |
+| waves | 9 | 36 tasks ÷ 4 |
+| **wall-clock** | **~10 h** | 9 × 1.1 h, plus queue |
+
+Submission, one per target (`ORACLE_NAME_OVERRIDE` is checked against
+`benchmark/splits.py`, so a held-out target is refused):
+
+```bash
+COMBOS_PER_TASK=1 SEEDS="3 4 5 6 7 8 9" ORACLE_NAME_OVERRIDE=parp1 \
+  sbatch --array=0-11%4 --time=3:00:00 reinvent4/slurm/sweep_array.slurm hit
+```
+
+**Not yet submitted.** The GPU queue is the binding constraint, not the CPU budget: all
+8 A100s are allocated and `500428` (the lead screen) has been PENDING on `(Priority)`
+since 2026-12-05. Each of these 36 tasks needs a card.
+
+### What this does *not* change
+
+- **The 108 runs already on disk are valid runs** — correct budget, correct constraints,
+  correct targets, no leakage. They become seeds 0–2 of the full set, not a re-run.
+- **Phase 2 was already right**: `phase2_hit.slurm` defaults to seeds 0–9,
+  `phase2_lead_*.slurm` and `phase2_spec.slurm` to 0–2. The deviation was confined to
+  the sweep.
+- **Lead and specificity sweeps are unaffected.** `lead_sweep_array.slurm:87` defaults to
+  three seeds, which is what sections 2.2 and 2.3 fix.
+
+### Everything else re-checked against v2 in the same pass
+
+| paper | ours | |
+|---|---|---|
+| hit `B = 3000`, QED [0.5, 1.0], SA [1.0, 5.0], exhaustiveness 1 | same | ok |
+| per-target floors 10.0 / 8.50 / 8.7845 / 10.30 / 9.10 | same | ok |
+| lead `B = 1000`, QED [0.6, 1.0], SA [1.0, 4.0], `sim ≥ 0.6`, metric top-1 | same | ok |
+| spec `B = 3000`, QED [0.4, 1.0], SA [1.0, 4.0], `s(6NZP) ≥ 10.67` | same | ok |
+| spec docking: 3 independent runs at exhaustiveness 8 | same | ok |
+| spec objective written as `max` over molecules (section 2.3) | ours is **mean top-10** | **known tension, unresolved** |
+
+The last row is not new, but v2 does not resolve it, and the paper is internally
+inconsistent about it: section 2.3's formal objective is a max, while Figure 19's axis
+label in Appendix F.4 reads "mean top-10 specificity score (delta)". We follow the
+figure, and `test_spec_metric_k_is_ten_and_this_is_a_known_tension` pins the choice
+rather than hiding it.
+
+### Protocol questions the paper still does not settle
+
+1. **The tuning oracle budget.** We use 3000 for hit, matching the task definition. The
+   paper does not separately state a sweep budget.
+2. **Which mean produces the test-task configuration.** Section 3.2 defines the
+   exclusion rule for scoring *a validation task*: "each configuration is scored by its
+   mean performance on the other validation tasks in the same category". For a test task
+   there is no task to exclude. **Resolved by the user, 2026-12-06: the mean over all
+   validation tasks in the category.** `tools/select_hit_config.py` already does this.
+3. **REINVENT4's search space.** REINVENT4 is not one of the paper's four methods, so
+   there is nothing to conform to. Our 12-point grid is our own design, and small beside
+   the paper's own sweeps (Saturn 16, Genetic-GFN 9, ChemLlama 64, GenMol 120
+   combinations — Appendix B). Conformance here can only mean the protocol.
+
+### Open items this adds
+
+- [ ] **Run the seeds 3–9 hit pass** (36 array tasks, ~10 h wall once GPUs free). Until
+      it lands, the hit row in `BEST_HPARAMS.md` is selected on 3 of 10 seeds and must be
+      described that way.
+- [ ] **Re-run `tools/select_hit_config.py` over all ten seeds** and compare the argmax
+      with `exp-1`. If it moves, the blocked ANOVA in `BEST_HPARAMS.md` is re-run too;
+      `batch_size` at F = 4.73, p = 0.032 is the only effect with any support and would
+      not survive Bonferroni, so it is a live possibility that it moves.
+- [ ] **Audit the other methods' sweeps for the same deviation.** `saturn/`, `genmol/`,
+      `genetic_gfn/` and `genetic_chemllama/` were ported before this test existed. The
+      new conformance tests only read `reinvent4/slurm/sweep_array.slurm`.

@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from benchmark.splits import (
-    HIT_TEST_SEEDS,
+    HIT_SEEDS,
     HIT_TEST_TARGETS,
     HIT_VALIDATION_TARGETS,
     LEAD_SIM_THRESHOLD,
@@ -73,7 +73,7 @@ def test_lead_test_set_is_seed2_everywhere_plus_all_of_braf_and_jak2():
 
 def test_hit_test_runs_ten_seeds():
     """'We run each algorithm with ten random seeds' -- 0..9 inclusive."""
-    assert HIT_TEST_SEEDS == tuple(range(10))
+    assert HIT_SEEDS == tuple(range(10))
 
 
 def test_lead_headline_threshold_is_point_six():

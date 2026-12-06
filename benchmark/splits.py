@@ -63,9 +63,18 @@ HIT_BUDGET = 3000
 LEAD_BUDGET = 1000
 SPEC_BUDGET = 3000
 
-HIT_TEST_SEEDS = tuple(range(10))   # "We run each algorithm with ten random seeds"
-LEAD_TEST_SEEDS = (0, 1, 2)
-SPEC_TEST_SEEDS = (0, 1, 2)
+# RENAMED 2026-12-06 from HIT_TEST_SEEDS / LEAD_TEST_SEEDS / SPEC_TEST_SEEDS, because the
+# old names caused a real protocol error. The paper fixes the seed count in the TASK
+# DEFINITION, not in the evaluation protocol: section 2.1 ends "We run each algorithm with
+# ten random seeds and report the average metric", and sections 2.2 and 2.3 say three. It
+# never says a sweep may use fewer. The `_TEST_` infix implied these bound test runs only,
+# so reinvent4's hit validation sweep defaulted to three seeds (jobs 500294/500310/500367/
+# 500382, 108 runs) and selected a configuration on a statistic the leaderboard will not
+# use. Appendix E.1's |S|=10 / |S|=3 is the same number restated for the bootstrap, not a
+# separate test-only rule.
+HIT_SEEDS = tuple(range(10))   # "We run each algorithm with ten random seeds"
+LEAD_SEEDS = (0, 1, 2)         # "three random seeds" (section 2.2)
+SPEC_SEEDS = (0, 1, 2)         # "three random seeds" (section 2.3)
 
 # The similarity threshold of the headline lead tasks. The paper also studies delta=0.4,
 # but only as a transfer/sensitivity study (Appendix F.3, which reports that settings
@@ -95,6 +104,6 @@ __all__ = [
     "LEAD_VALIDATION_TASKS", "LEAD_TEST_TASKS",
     "SPEC_VALIDATION_ANTITARGETS", "SPEC_TEST_ANTITARGETS",
     "HIT_BUDGET", "LEAD_BUDGET", "SPEC_BUDGET",
-    "HIT_TEST_SEEDS", "LEAD_TEST_SEEDS", "SPEC_TEST_SEEDS",
+    "HIT_SEEDS", "LEAD_SEEDS", "SPEC_SEEDS",
     "LEAD_SIM_THRESHOLD", "is_test_task",
 ]

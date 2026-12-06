@@ -23,7 +23,13 @@ This table is the source of truth for the frozen validation-sweep configuration 
 | REINVENT4 | Spec | — ‡ | `sigma=128`, `batch_size=32`, `bucket_size=3000`, reward `geam` |
 | REINVENT4 | Lead | *pending* | validation sweep not yet run |
 
-**† The REINVENT4 hit row is frozen on one supported axis out of three.** Selected
+**† The REINVENT4 hit row is frozen on one supported axis out of three, and on 3 of the
+paper's 10 seeds.** The seed shortfall was found on 2026-12-06: arXiv:2610.19011 section
+2.1 fixes ten random seeds for hit tasks as part of the task definition, and the sweep ran
+three (`reports/2026-12-04-arubani-port/07-validation-to-leaderboard.md`, "The hit sweep
+ran three seeds where the paper fixes ten"). The 108 runs below are valid runs — they are
+seeds 0–2 of the ten — but **this row is selected on a noisier statistic than the one the
+leaderboard reports**, and may move when seeds 3–9 land. Selected
 2026-12-05 over all three hit validation targets — `parp1` (`500294`+`500310`), `fa7`
 (`500367`), `5ht1b` (`500382`): 12 combinations × 3 targets × 3 seeds = **108 runs**,
 budget 3000, every run with exactly 3000 history rows.

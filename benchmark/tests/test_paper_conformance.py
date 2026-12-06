@@ -34,7 +34,14 @@ from benchmark.docking_oracle.docking import (
     default_exhaustiveness,
 )
 from benchmark.spec_tasks import SPEC_TARGET_RECEPTOR, SPEC_TASK_CONSTRAINTS
-from benchmark.splits import HIT_BUDGET, LEAD_BUDGET, SPEC_BUDGET
+from benchmark.splits import (
+    HIT_BUDGET,
+    HIT_SEEDS,
+    LEAD_BUDGET,
+    LEAD_SEEDS,
+    SPEC_BUDGET,
+    SPEC_SEEDS,
+)
 from benchmark.tasks import HIT_DOCKING_THRESHOLDS, lead_constraints, task_name2constraints
 
 
@@ -65,6 +72,46 @@ def test_oracle_budgets():
     assert HIT_BUDGET == 3000
     assert SPEC_BUDGET == 3000
     assert LEAD_BUDGET == 1000
+
+
+# --------------------------------------------------------------------------- seeds
+# ADDED 2026-12-06. This file claimed to pin "every constant the paper fixes", but it had
+# no seed-count assertion, and that gap is how reinvent4's hit validation sweep came to
+# run three seeds against the paper's ten (jobs 500294/500310/500367/500382). The suite
+# passed the whole time. A budget test without a seed test checks half of "B calls x S
+# seeds".
+def test_seed_counts():
+    """Ten seeds for hit, three for lead and specificity.
+
+    Section 2.1: "We run each algorithm with ten random seeds and report the average
+    metric." Sections 2.2 and 2.3 say "three random seeds" in the same position.
+
+    Read where the sentence sits: it closes each task's *definition*, beside the oracle
+    budget, not the evaluation section. The paper nowhere licenses a smaller seed count
+    for tuning -- Appendix I.1 says only that sweeps were "independent ... on every
+    validation task" and leaves the per-run protocol to section 2. Appendix E.1's
+    |S| = 10 / |S| = 3 restates the same counts for the bootstrap.
+    """
+    assert HIT_SEEDS == tuple(range(10))
+    assert LEAD_SEEDS == (0, 1, 2)
+    assert SPEC_SEEDS == (0, 1, 2)
+
+
+def test_sweep_scripts_default_to_the_paper_seed_count():
+    """The grid sweep is a run of the task, so it carries the task's seed count.
+
+    Pinned at the submission layer because that is where it broke: the Python constants
+    were right and the `#SBATCH` script's own default was three.
+    """
+    import pathlib
+    import re
+
+    script = pathlib.Path(__file__).resolve().parents[2] / "reinvent4/slurm/sweep_array.slurm"
+    text = script.read_text()
+    defaults = dict(re.findall(r'^\s*(hit|spec)\)\s+.*SEEDS="([^"]+)"', text, re.M))
+    assert defaults, f"no per-task SEEDS default found in {script}"
+    assert tuple(int(s) for s in defaults["hit"].split()) == HIT_SEEDS
+    assert tuple(int(s) for s in defaults["spec"].split()) == SPEC_SEEDS
 
 
 # ------------------------------------------------------------------------ thresholds

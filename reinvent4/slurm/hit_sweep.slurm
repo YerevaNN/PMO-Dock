@@ -115,6 +115,9 @@ set +e
   --config_file reinvent4/configs/hit.json \
   --hparam_config hit/hparams.yaml \
   --oracle_name parp1 \
+  # SUPERSEDED 2026-12-06: three seeds, where arXiv:2610.19011 section 2.1 fixes ten for
+  # hit tasks. This parp1-only pilot is kept as the record of jobs 500294/500310; the
+  # sweep of record is reinvent4/slurm/sweep_array.slurm, which now defaults to 0-9.
   --seeds 0 1 2 \
   --max_oracle_calls 3000 \
   --reward_type geam \

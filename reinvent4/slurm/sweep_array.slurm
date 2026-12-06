@@ -81,8 +81,8 @@ set -euo pipefail
 
 TASK="${1:-hit}"
 case "$TASK" in
-  hit)  CONFIG="reinvent4/configs/hit.json";  GRID="hit/hparams.yaml";  ORACLE_NAME="parp1" ;;
-  spec) CONFIG="reinvent4/configs/spec.json"; GRID="spec/hparams.yaml"; ORACLE_NAME="6nzp_7uyt" ;;
+  hit)  CONFIG="reinvent4/configs/hit.json";  GRID="hit/hparams.yaml";  ORACLE_NAME="parp1";     DEFAULT_SEEDS="0 1 2 3 4 5 6 7 8 9" ;;
+  spec) CONFIG="reinvent4/configs/spec.json"; GRID="spec/hparams.yaml"; ORACLE_NAME="6nzp_7uyt"; DEFAULT_SEEDS="0 1 2" ;;
   *) echo "Usage: sbatch --array=0-11 $0 {hit|spec}"; exit 2 ;;
 esac
 shift || true
@@ -98,7 +98,19 @@ ORACLE_NAME="${ORACLE_NAME_OVERRIDE:-$ORACLE_NAME}"
 
 SHARD="${SLURM_ARRAY_TASK_ID:?this script must be submitted with --array}"
 COMBOS_PER_TASK="${COMBOS_PER_TASK:-3}"
-SEEDS="${SEEDS:-0 1 2}"
+# PER TASK, not a flat 3. CORRECTED 2026-12-06: this line read `${SEEDS:-0 1 2}` for every
+# task, so the hit sweep ran three seeds where arXiv:2610.19011 section 2.1 fixes ten ("We
+# run each algorithm with ten random seeds and report the average metric"). That sentence
+# closes the task definition, beside B=3000; it is not an evaluation-only rule, and the
+# paper never licenses a smaller count for tuning. Sections 2.2/2.3 fix three for lead and
+# specificity, which is why spec keeps three. Pinned by
+# benchmark/tests/test_paper_conformance.py::test_sweep_scripts_default_to_the_paper_seed_count.
+#
+# The already-run hit grid (jobs 500294/500310/500367/500382) covers seeds 0-2 on all three
+# validation targets, so completing it is a seeds-3-9 pass:
+#   COMBOS_PER_TASK=1 SEEDS="3 4 5 6 7 8 9" ORACLE_NAME_OVERRIDE=fa7 \
+#     sbatch --array=0-11%4 --time=3:00:00 reinvent4/slurm/sweep_array.slurm hit
+SEEDS="${SEEDS:-$DEFAULT_SEEDS}"
 N_SEEDS=$(wc -w <<< "$SEEDS")
 RANGE_START=$(( SHARD * COMBOS_PER_TASK ))
 RANGE_END=$(( RANGE_START + COMBOS_PER_TASK ))
