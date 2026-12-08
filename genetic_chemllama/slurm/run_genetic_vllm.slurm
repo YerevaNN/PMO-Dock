@@ -19,8 +19,10 @@
 #
 #   TASK_NAME     required, e.g. hit.parp1 / lead.jak2_06_0 / spec.6nzp_7uyt
 #   CONFIG        base config (default: genetic/configs/llama3_1b.yaml)
-#   SEEDS         default "1 2 3 4 5"
-#   MAX_CALLS     default 3000
+#   SEEDS         default: the paper's seeds for TASK_NAME's category, from
+#                 benchmark/splits.py (hit 0-9; lead and spec 0-2)
+#   MAX_CALLS     default: the paper's budget for TASK_NAME's category, from
+#                 benchmark/splits.py (hit 3000; lead 1000; spec 3000)
 #   REWARD_TYPE   default hit
 #   MODEL_ID      default taken from the config's checkpoint_path
 #   VINA_URL      optional docking service URL
@@ -45,10 +47,10 @@ export PYTHONUNBUFFERED=1
 PROJECT_ROOT="${PROJECT_ROOT:-${SLURM_SUBMIT_DIR:-$(pwd)}}"
 TASK_NAME="${TASK_NAME:?Set TASK_NAME, e.g. --export=ALL,TASK_NAME=hit.parp1}"
 CONFIG="${CONFIG:-${PROJECT_ROOT}/genetic_chemllama/genetic/configs/llama3_1b.yaml}"
-SEEDS="${SEEDS:-1 2 3 4 5}"
-MAX_CALLS="${MAX_CALLS:-3000}"
 REWARD_TYPE="${REWARD_TYPE:-hit}"
 MAX_WORKERS="${MAX_WORKERS:-15}"
+# SEEDS and MAX_CALLS are NOT defaulted here: they depend on TASK_NAME and are read from
+# benchmark/splits.py below, once conda is active. See the note at that point.
 
 CHEM_ENV="${CHEM_ENV:-mol-grpo}"
 VLLM_ENV="${VLLM_ENV:-chemllama-vllm}"
@@ -68,6 +70,22 @@ conda activate "${CHEM_ENV}"
 
 test -x "${VLLM_PYTHON}" || { echo "ERROR: VLLM_PYTHON not executable: ${VLLM_PYTHON}" >&2; exit 1; }
 test -f "${CONFIG}" || { echo "ERROR: no such config: ${CONFIG}" >&2; exit 1; }
+
+# Seed count and oracle budget come from the paper, via benchmark/splits.py, keyed on the
+# task category -- ten seeds / 3000 calls for hit, three / 1000 for lead, three / 3000 for
+# spec (arXiv:2610.19011 sections 2.1-2.3).
+#
+# They used to be literals here: SEEDS="1 2 3 4 5" and MAX_CALLS=3000 for EVERY task.
+# That was five seeds where hit needs ten, started at 1 so seed 0 was never run, and gave
+# lead a 3000-call budget where the paper fixes 1000 -- a 3x over-budget lead run whose
+# numbers would not be comparable with anything on the leaderboard. An explicit SEEDS= or
+# MAX_CALLS= in the environment still overrides, for repair runs of single seeds.
+# Each lookup runs in its own subshell so the launcher's cwd is left alone. Under
+# `set -e` a failed lookup (unknown category, typo in TASK_NAME) aborts the job here
+# rather than letting it start with a wrong seed count.
+SEEDS="${SEEDS:-$(cd "${PROJECT_ROOT}" && python -m benchmark.splits seeds "${TASK_NAME}")}"
+MAX_CALLS="${MAX_CALLS:-$(cd "${PROJECT_ROOT}" && python -m benchmark.splits budget "${TASK_NAME}")}"
+echo "task=${TASK_NAME} seeds=[${SEEDS}] budget=${MAX_CALLS} (from benchmark/splits.py)"
 
 # Model id: explicit, else whatever the config already points at, so this
 # launcher never silently serves a different checkpoint than the run expects.

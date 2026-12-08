@@ -6,7 +6,9 @@
 # 2 x 2 x 2 x 3 x 2 = 48 combinations.
 #
 # COST WARNING. At 3 seeds that is 144 runs x 1000 oracle calls = 144k calls, which is
-# MORE than the Phase 2 lead headline (90 runs, 90k). No REINVENT4 walltime has ever been
+# MORE than the Phase 2 lead headline (27 runs, 27k: 9 held-out lead tasks x 3 seeds --
+# see benchmark/splits.py LEAD_TEST_TASKS and LEAD_SEEDS). The old figure here, 90 runs,
+# was 9 x 10 and assumed hit's ten seeds for lead. No REINVENT4 walltime has ever been
 # measured, so this grid must not be submitted whole before Phase 0 gives a per-run
 # number. Screen with `--search_range` and/or `--seeds 0` first, then re-run the
 # surviving corner at 3 seeds. If it still does not fit, drop `temperature` to

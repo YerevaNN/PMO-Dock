@@ -114,6 +114,116 @@ def test_sweep_scripts_default_to_the_paper_seed_count():
     assert tuple(int(s) for s in defaults["spec"].split()) == SPEC_SEEDS
 
 
+# ------------------------------------------------------- per-task defaults, all scripts
+# The test above reads ONE hard-coded path. That closed the hole for one file, not for
+# the class: `genetic_chemllama/slurm/run_genetic_vllm.slurm` carried SEEDS="1 2 3 4 5"
+# and a 3000-call budget for every category, and no test looked at it. The three below
+# cover every launcher in the repo and the helper they are supposed to use.
+@pytest.mark.parametrize(
+    "task_name,seeds,budget",
+    [
+        ("hit.parp1", HIT_SEEDS, HIT_BUDGET),
+        ("hit.braf", HIT_SEEDS, HIT_BUDGET),
+        ("lead.jak2_06_0", LEAD_SEEDS, LEAD_BUDGET),
+        ("lead.sim_06", LEAD_SEEDS, LEAD_BUDGET),
+        ("spec.6nzp_7uyt", SPEC_SEEDS, SPEC_BUDGET),
+    ],
+)
+def test_task_defaults_match_the_paper(task_name, seeds, budget):
+    from benchmark.splits import task_budget, task_seeds
+
+    assert task_seeds(task_name) == seeds
+    assert task_budget(task_name) == budget
+
+
+@pytest.mark.parametrize("bad", ["typo.parp1", "noprefix", "", "hit", ".parp1"])
+def test_task_defaults_refuse_unknown_names(bad):
+    """A launcher that mistypes the task must stop, not fall back to a default."""
+    from benchmark.splits import task_seeds
+
+    with pytest.raises(ValueError):
+        task_seeds(bad)
+
+
+def _slurm_scripts():
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    return sorted(p for p in root.rglob("*.slurm") if ".git" not in p.parts)
+
+
+# Scripts whose hand-written seed list is deliberate and documented in the script itself.
+# A new entry needs a comment in the script saying why; it is not a place to park a bug.
+_SEED_LITERAL_EXEMPT = {
+    # Phase 1 parp1-only pilot, kept as the record of jobs 500294/500310. Marked
+    # SUPERSEDED in the script; the sweep of record is sweep_array.slurm.
+    "reinvent4/slurm/hit_sweep.slurm",
+    # Single-seed smoke test: a shape check, not a measurement.
+    "reinvent4/slurm/smoke.slurm",
+}
+
+
+def test_no_launcher_hardcodes_a_non_paper_seed_list():
+    """Every `--seeds <literals>` in a .slurm file must be a paper seed tuple.
+
+    This is the generalisation of `test_sweep_scripts_default_to_the_paper_seed_count`,
+    which only ever read one path.
+    """
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    allowed = {HIT_SEEDS, LEAD_SEEDS, SPEC_SEEDS}
+    offenders = []
+
+    for script in _slurm_scripts():
+        rel = script.relative_to(root).as_posix()
+        if rel in _SEED_LITERAL_EXEMPT:
+            continue
+        for line in script.read_text().splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            # `--seeds 0 1 2` (literals only; `--seeds $SEEDS` is the good path)
+            m = re.search(r"--seeds\s+((?:\d+\s+)*\d+)\s*\\?\s*$", line)
+            if m and tuple(int(s) for s in m.group(1).split()) not in allowed:
+                offenders.append(f"{rel}: {line.strip()}")
+            # `SEEDS="${SEEDS:-1 2 3 4 5}"` style defaults
+            m = re.search(r'SEEDS="\$\{SEEDS:-((?:\d+\s+)*\d+)\}"', line)
+            if m and tuple(int(s) for s in m.group(1).split()) not in allowed:
+                offenders.append(f"{rel}: {line.strip()}")
+
+    assert not offenders, "launchers with a seed list the paper does not license:\n" + "\n".join(
+        offenders
+    )
+
+
+def test_no_slurm_script_comments_inside_a_line_continuation():
+    """A `#` line inside a `\\`-continuation chain silently truncates the command.
+
+    Found in `reinvent4/slurm/hit_sweep.slurm`, where a SUPERSEDED note placed between
+    `--oracle_name parp1 \\` and `--seeds 0 1 2 \\` meant the runner was invoked with no
+    seeds, no budget and no oracle URL, and `--seeds 0 1 2 ...` then ran as a command of
+    its own. `bash -n` reports no error, so only a check like this one catches it.
+    """
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    offenders = []
+
+    for script in _slurm_scripts():
+        prev = ""
+        for lineno, line in enumerate(script.read_text().splitlines(), 1):
+            continued = prev.rstrip().endswith("\\")
+            # A comment chain (`# ... \` followed by `# ...`) is prose, not a command.
+            if continued and line.lstrip().startswith("#") and not prev.lstrip().startswith("#"):
+                offenders.append(f"{script.relative_to(root).as_posix()}:{lineno}: {line.strip()}")
+            prev = line
+
+    assert not offenders, "comment inside a line-continuation chain (truncates the command):\n" + "\n".join(
+        offenders
+    )
+
+
 # ------------------------------------------------------------------------ thresholds
 @pytest.mark.parametrize(
     "target,s_min",

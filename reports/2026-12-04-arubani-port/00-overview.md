@@ -19,6 +19,13 @@ both marked for what they are; the lead row is `pending`. The lead sweep is gate
 `500362`, which checks whether the lead metric is non-degenerate at its real budget —
 the Phase 0 lead pilot scored 0 of 300.
 
+**2026-12-07 — all five GPU jobs are queued behind another user's 5-day array**
+(`500428`, `500437`, `500438`, `500439`, `500444`; SLURM estimates 2026-12-12). The user
+reaffirmed waiting rather than using `priority_a100`. The wait was spent on the launcher
+conformance audit (`09-launcher-conformance-audit.md`), which found and fixed three
+defects, one of them a `genetic_chemllama` launcher giving **lead a 3× budget**. A GPU
+backlog does **not** block CPU-only jobs: the test suite ran in 11 s as job `500455`.
+
 **Machine:** `arubani` (see `../MACHINES.md`, row added by this work). Every job id in
 the pre-existing REINVENT4 reports — `370266`, `370267`, `370454`, `374914` — belongs to
 `yerevann-cluster` and means nothing here.

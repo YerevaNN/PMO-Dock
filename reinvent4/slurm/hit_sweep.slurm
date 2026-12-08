@@ -111,13 +111,19 @@ trap 'kill "$ORACLE_PID" "$GPUMEM_PID" 2>/dev/null || true' EXIT
 
 START=$(date +%s)
 set +e
+# SUPERSEDED 2026-12-06: `--seeds 0 1 2` below, where arXiv:2610.19011 section 2.1 fixes
+# ten for hit tasks. This parp1-only pilot is kept as the record of jobs 500294/500310;
+# the sweep of record is reinvent4/slurm/sweep_array.slurm, which now defaults to 0-9.
+#
+# This note sits ABOVE the command, not inside it. A `#` line in the middle of a
+# `\`-continuation chain ends the command there: bash spliced it onto `--oracle_name
+# parp1` and commented out everything after, so the runner was invoked with no --seeds,
+# no --max_oracle_calls and no --oracle_url, and `--seeds 0 1 2 ...` was then run as a
+# command of its own ("--seeds: command not found"). `bash -n` reports no error.
 "$REINVENT_PY" reinvent4/reinvent_hit_runner.py \
   --config_file reinvent4/configs/hit.json \
   --hparam_config hit/hparams.yaml \
   --oracle_name parp1 \
-  # SUPERSEDED 2026-12-06: three seeds, where arXiv:2610.19011 section 2.1 fixes ten for
-  # hit tasks. This parp1-only pilot is kept as the record of jobs 500294/500310; the
-  # sweep of record is reinvent4/slurm/sweep_array.slurm, which now defaults to 0-9.
   --seeds 0 1 2 \
   --max_oracle_calls 3000 \
   --reward_type geam \

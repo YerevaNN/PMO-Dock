@@ -33,6 +33,8 @@ test numbers. That is the mistake this module exists to make impossible.
 
 from __future__ import annotations
 
+import sys
+
 # ---- hit ---------------------------------------------------------------------------
 HIT_VALIDATION_TARGETS = ("parp1", "fa7", "5ht1b")
 HIT_TEST_TARGETS = ("braf", "jak2")
@@ -99,6 +101,69 @@ def is_test_task(category: str, *, target: str | None = None, seed_mol: int | No
     raise ValueError(f"unknown task category {category!r}; expected hit, lead or spec")
 
 
+# ---- per-task defaults -------------------------------------------------------------
+# Every launcher in this repo used to carry the seed list and the budget as hand-written
+# literals, and each copy was a chance to get them wrong. One did: reinvent4's hit
+# validation sweep ran three seeds against the paper's ten (jobs 500294/500310/500367/
+# 500382). `genetic_chemllama/slurm/run_genetic_vllm.slurm` carried a third variant --
+# five seeds starting at 1, and a 3000-call budget for every category including lead,
+# whose budget is 1000. Launchers ask for these instead of restating them.
+
+_CATEGORY_DEFAULTS = {
+    "hit": (HIT_SEEDS, HIT_BUDGET),
+    "lead": (LEAD_SEEDS, LEAD_BUDGET),
+    "spec": (SPEC_SEEDS, SPEC_BUDGET),
+}
+
+
+def task_category(task_name: str) -> str:
+    """``'hit.parp1'`` -> ``'hit'``. Raises on anything that is not a task name.
+
+    Task names are built as ``<category>.<rest>`` throughout the repo: ``hit.braf``,
+    ``lead.jak2_06_0``, ``spec.6nzp_7uyt``. Raising on an unknown prefix is the point --
+    a launcher that mistypes a category must not silently fall back to a default.
+    """
+    if not isinstance(task_name, str) or "." not in task_name:
+        raise ValueError(f"not a task name: {task_name!r} (expected '<category>.<rest>')")
+    cat = task_name.split(".", 1)[0].strip().lower()
+    if cat not in _CATEGORY_DEFAULTS:
+        raise ValueError(f"unknown task category {cat!r} in {task_name!r}; expected hit, lead or spec")
+    return cat
+
+
+def task_seeds(task_name: str) -> tuple[int, ...]:
+    """The random seeds the paper fixes for this task's category."""
+    return _CATEGORY_DEFAULTS[task_category(task_name)][0]
+
+
+def task_budget(task_name: str) -> int:
+    """The oracle-call budget the paper fixes for this task's category."""
+    return _CATEGORY_DEFAULTS[task_category(task_name)][1]
+
+
+def _main(argv: list[str]) -> int:
+    """``python -m benchmark.splits seeds hit.parp1`` -> ``0 1 2 3 4 5 6 7 8 9``.
+
+    A CLI exists so shell launchers can read these values instead of restating them.
+    Output is bare and space-separated, ready for ``SEEDS="$(...)"``. Errors go to
+    stderr with a non-zero exit, so a launcher under ``set -e`` stops rather than
+    running with a wrong seed count.
+    """
+    if len(argv) != 2 or argv[0] not in ("seeds", "budget"):
+        print("usage: python -m benchmark.splits {seeds|budget} <task_name>", file=sys.stderr)
+        return 2
+    what, task_name = argv
+    try:
+        if what == "seeds":
+            print(" ".join(str(s) for s in task_seeds(task_name)))
+        else:
+            print(task_budget(task_name))
+    except ValueError as exc:
+        print(f"benchmark.splits: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 __all__ = [
     "HIT_VALIDATION_TARGETS", "HIT_TEST_TARGETS",
     "LEAD_VALIDATION_TASKS", "LEAD_TEST_TASKS",
@@ -106,4 +171,9 @@ __all__ = [
     "HIT_BUDGET", "LEAD_BUDGET", "SPEC_BUDGET",
     "HIT_SEEDS", "LEAD_SEEDS", "SPEC_SEEDS",
     "LEAD_SIM_THRESHOLD", "is_test_task",
+    "task_category", "task_seeds", "task_budget",
 ]
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main(sys.argv[1:]))
