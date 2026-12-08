@@ -343,6 +343,9 @@ def test_spec_metric_k_is_ten_and_this_is_a_known_tension():
 # this into a skip.
 _SUBMITTER_CATEGORIES = {
     "genetic_gfn/multi_objective/submit_lead_task_beta_sweep_submitit.py": "lead",
+    # A specificity sweep despite the bare name: `--objectives qed,sa,<target>` with
+    # `--anti_target`, and `--target` defaults to 6nzp.
+    "genetic_gfn/multi_objective/submit_beta_sweep_submitit.py": "spec",
     "genmol/genmol_lead_runner.py": "lead",
     "genmol/scripts/exps/lead/run.py": "lead",
     "genmol/scripts/exps/hit/run.py": "hit",
@@ -411,3 +414,40 @@ def test_genetic_gfn_lead_submitter_takes_its_defaults_from_splits():
     assert "from benchmark.splits import LEAD_BUDGET, LEAD_SEEDS" in text
     assert "default=LEAD_BUDGET" in text
     assert "default=list(LEAD_SEEDS)" in text
+
+
+def test_genetic_gfn_beta_sweep_takes_its_defaults_from_splits():
+    """Same pin for the specificity beta sweep."""
+    import pathlib
+
+    rel = "genetic_gfn/multi_objective/submit_beta_sweep_submitit.py"
+    text = (pathlib.Path(__file__).resolve().parents[2] / rel).read_text()
+    assert "from benchmark.splits import SPEC_BUDGET, SPEC_SEEDS" in text
+    assert "default=SPEC_BUDGET" in text
+    assert "default=list(SPEC_SEEDS)" in text
+    # The dead constant that made a specificity sweep read as a lead one.
+    assert "LEAD_SMILES =" not in text
+
+
+def test_unported_launcher_refuses_to_run():
+    """`submit_lead_task_slurm.sh` must not be runnable until it is tied to a machine.
+
+    It has no `#SBATCH --partition=` line, so SLURM would place it on the default
+    partition -- forbidden on both of our machines. The guard is the thing standing
+    between that and a job running somewhere it should not, so pin it.
+    """
+    import pathlib
+
+    rel = "genetic_gfn/multi_objective/submit_lead_task_slurm.sh"
+    path = pathlib.Path(__file__).resolve().parents[2] / rel
+    text = path.read_text()
+
+    # A real directive only -- `#SBATCH` at column zero. The guard's own prose mentions
+    # `#SBATCH --partition=` in a comment, which is not a directive and must not match.
+    import re
+
+    assert not re.search(r"^#SBATCH\s+--partition=", text, re.M), (
+        f"{rel} now names a partition; delete the ALLOWED_PARTITIONS guard's "
+        "'unported' branch and this test, and fill the list in instead"
+    )
+    assert "ALLOWED_PARTITIONS=()" in text, f"{rel} lost its unported guard"

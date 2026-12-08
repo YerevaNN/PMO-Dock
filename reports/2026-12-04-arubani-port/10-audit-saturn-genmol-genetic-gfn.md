@@ -1,8 +1,8 @@
 # Auditing `saturn`, `genmol` and `genetic_gfn` for seed and budget conformance
 
 **Machine:** `arubani` (see `../MACHINES.md`). **Date:** 2026-12-08.
-**Status:** audit complete; two defects fixed, two flagged and left alone.
-**Verified on job `500470`** (100 passed, 10 s). No experiment was run or re-run, and no
+**Status:** audit complete; **four defects fixed**, the last two on the user's ruling of
+2026-12-08. **Verified on job `500476`** (103 passed, 8 s). No experiment was run or re-run, and no
 existing number changes.
 
 This finishes the audit begun in `09-launcher-conformance-audit.md`, whose open item 3
@@ -96,23 +96,59 @@ Verified by extracting the index arithmetic and running all 27 ids: 27 rows, **2
 distinct (target, seed, seed_mol, threshold) combinations**, and id 28 refused with
 exit 1.
 
-## Flagged, not changed
+## Defect 3 — the "beta sweep" is a specificity sweep scored on one seed
 
-**`submit_beta_sweep_submitit.py`** defaults to `--max_oracle_calls 3000` with
-`--target 6nzp`. 6nzp is the specificity target and 3000 is the correct spec budget, so
-the budget is right. Its `--seeds default=[0]` is a single seed where spec takes three —
-but this is a hyperparameter beta sweep, where seed count is a cost decision rather than
-a protocol one, and the file also hard-codes `LEAD_SMILES` for a similarity objective,
-so what task it really represents is not clear from the code. **Left alone pending a
-ruling.**
+`submit_beta_sweep_submitit.py` looked ambiguous at first: it defines a `LEAD_SMILES`
+constant with a comment saying `run.py` consumes it via `--seed_mol`. **It is dead
+code** — nothing in the file references it, and the command line the submitter builds
+has no `--seed_mol`. What it actually submits is
 
-**`submit_lead_task_slurm.sh` has no `#SBATCH --partition` line at all.** Its directives
-are job-name, output, error, array, time, mem, gres and cpus-per-task. On `arubani` that
-means the default partition rather than `a100`, which `CLAUDE.md` forbids; on
-`yerevann-cluster` the default is one of the explicitly forbidden `defq`/`all*`. Adding
-`a100` would break it on the other machine, so this is left for the same decision that
-governs the other cross-machine scripts. **This script should not be submitted on
-`arubani` as it stands.**
+```
+run.py genetic_gfn --objectives qed,sa,<target> --anti_target <anti> ...
+```
+
+with `--target` defaulting to `6nzp`. That is the specificity task. So its
+`--max_oracle_calls 3000` was right all along, and the only defect is
+`--seeds default=[0]`: one seed where spec takes three.
+
+**Ruled (user, 2026-12-08): three seeds, from `splits`.** A sweep is a run of the task
+and carries the task's seed count — the same ruling already encoded for reinvent4's
+grid. The spec runs already on disk under
+`results/genetic_gfn/hparams_default/exp-*/6nzp/anti-*/` use `seed-0`, `seed-1` and
+`seed-2`, so the old default was misleading rather than load-bearing. The dead
+`LEAD_SMILES` is removed with it, since it was the thing that made a specificity sweep
+read as a lead one.
+
+## Defect 4 — an unported launcher that would have run anyway
+
+`submit_lead_task_slurm.sh` has **no `#SBATCH --partition` line at all**. Its directives
+are job-name, output, error, array, time, mem, gres and cpus-per-task. SLURM therefore
+places it on the scheduler's default partition, which is forbidden on both machines:
+`defq`/`all*` on `yerevann-cluster`, anything but `a100` on `arubani`.
+
+One partition cannot be hardcoded for both, and `CLAUDE.md` requires the value in the
+`#SBATCH` line rather than an `sbatch --partition=` override — so there is no single edit
+that ports it.
+
+**Ruled (user, 2026-12-08): leave it bare, add a guard.** The script now declares
+
+```bash
+ALLOWED_PARTITIONS=()   # e.g. ("research") on yerevann-cluster, ("a100") on arubani
+```
+
+and refuses to run while that list is empty, naming the partition it would have used.
+Porting means editing two lines together — the `#SBATCH` directive and this list — and a
+second check catches them drifting apart afterwards. Verified in all three states:
+
+```
+unported   -> ERROR: ... not ported to any machine. It would have run on partition 'defq'.
+ported ok  -> REACHED THE BODY
+drifted    -> ERROR: ... line and ALLOWED_PARTITIONS have drifted apart.
+```
+
+`arubani` needs more than a partition in any case: the conda env this script activates,
+`gflownet-pmo`, **has never been built here** (`~/miniforge3/envs/` holds `arm-llm`,
+`bind_oracles`, `genmol`, `mol-grpo`, `saturn`, `saturn-h100`, `ynntitan`).
 
 ## A defect in yesterday's own test
 
@@ -126,7 +162,7 @@ extension checks the files it happens to be able to name.
 
 ## Tests
 
-Five new tests (`benchmark/tests/test_paper_conformance.py`), bringing the suite to 100:
+Eight new tests (`benchmark/tests/test_paper_conformance.py`), bringing the suite to 103:
 
 - `test_submitter_defaults_match_the_paper` — parses the `argparse` defaults of four
   Python submitters with `ast` and checks `--seeds` and `--max_oracle_calls` against
@@ -147,19 +183,24 @@ SUBMITTER on HEAD: --max_oracle_calls default=3000
 SUBMITTER on HEAD: --seeds default=list(range(10))
 ```
 
-**Job `500470`**: `COMPLETED`, 10 s, **100 passed**.
+Three more cover the rulings: the spec sweep's defaults and the removal of
+`LEAD_SMILES`; and `test_unported_launcher_refuses_to_run`, which pins both halves of
+the partition guard. That last one **failed on its first run** (job `500474`) because it
+matched the string `#SBATCH --partition=` inside the guard's own explanatory comment; it
+now anchors the match to column zero, so prose about a directive is not mistaken for
+one.
+
+**Job `500476`**: `COMPLETED`, 8 s, **103 passed**.
 
 ## Open items
 
-1. **`submit_beta_sweep_submitit.py`'s task identity is unclear** — a `6nzp` target with
-   a hard-coded lead SMILES and one seed. Needs a ruling before its seed count can be
-   called right or wrong.
-2. **No `#SBATCH --partition` in `submit_lead_task_slurm.sh`**, and the same
-   cross-machine question as `genetic_chemllama`'s launcher (`09-`, open item 1).
-3. **Still no runner-level enforcement.** Carried forward from `09-`: the checks are at
+1. **`genetic_gfn` has no `arubani` environment.** `gflownet-pmo` has never been built
+   here, so none of this method's launchers can run on this machine whatever their
+   partition says. Same class as `09-`'s open item 1 for `genetic_chemllama`.
+2. **Still no runner-level enforcement.** Carried forward from `09-`: the checks are at
    the submission layer and in tests. A runner handed an off-protocol budget or seed
    count still accepts it.
-4. **No `genetic_gfn` lead result exists on `arubani`, so defect 1 never produced a
+3. **No `genetic_gfn` lead result exists on `arubani`, so defect 1 never produced a
    number here.** `/nfs/dgx/raid/chem/gor/results/genetic_gfn/` contains only
    `hparams_default/`, and every run under it is a `6nzp` specificity run (antitargets
    `7uyt`, `7uyw`, `5ut5`) — for which 3000 calls is the correct budget. There is no

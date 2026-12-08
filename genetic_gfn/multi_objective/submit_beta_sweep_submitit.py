@@ -15,9 +15,16 @@ except Exception as e:  # pragma: no cover
     submitit = None
     _submitit_import_error = e
 
-# Hard-coded lead SMILES for the `similarity` objective.
-# Used by multi_objective/run.py via `--seed_mol` (Tanimoto similarity to this SMILES).
-LEAD_SMILES = "CN(C)Cc3ccc2c(CNC(=O)c1cccn12)c3"
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from benchmark.splits import SPEC_BUDGET, SPEC_SEEDS
+
+# A `LEAD_SMILES` constant used to sit here, with a comment saying run.py consumed it via
+# `--seed_mol`. Nothing in this file ever referenced it -- the submitted command line
+# below has no `--seed_mol` -- and its presence made a specificity sweep read as a lead
+# one. Removed; `benchmark/actives_loader.py` is the one place lead seeds come from.
 
 
 @dataclass(frozen=True)
@@ -179,9 +186,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--target", type=str, default="6nzp")
     parser.add_argument("--hparam_config", type=str, default="genetic_gfn/hparams_tune_simple.yaml")
-    parser.add_argument("--max_oracle_calls", type=int, default=3000)
+    # This is a specificity sweep: `--objectives qed,sa,<target>` with `--anti_target`,
+    # and `--target` defaults to 6nzp. So 3000 is the right budget (section 2.3), and
+    # the seed count is the paper's three -- a sweep is a run of the task and carries
+    # the task's seed count, the same ruling already applied to reinvent4's grid. The
+    # old `default=[0]` scored each beta cell on a single seed; the spec runs already on
+    # disk used seeds 0, 1 and 2 regardless, so the default was misleading rather than
+    # load-bearing.
+    parser.add_argument("--max_oracle_calls", type=int, default=SPEC_BUDGET)
     parser.add_argument("--freq_log", type=int, default=100)
-    parser.add_argument("--seeds", nargs="+", type=int, default=[0])
+    parser.add_argument("--seeds", nargs="+", type=int, default=list(SPEC_SEEDS))
     parser.add_argument(
         "--oracle_url",
         type=str,

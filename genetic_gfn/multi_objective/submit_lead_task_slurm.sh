@@ -10,6 +10,36 @@
 
 set -euo pipefail
 
+# ---------------------------------------------------------------------------- partition
+# This script has NEVER carried a `#SBATCH --partition=` line, so it has never been tied
+# to a machine: it lands on whatever the scheduler's default is, which is forbidden on
+# both of ours (`defq`/`all*` on yerevann-cluster, anything but `a100` on arubani).
+#
+# It is not fixed by adding one partition here, because the right value differs per
+# machine and `CLAUDE.md` requires the partition to be in the `#SBATCH` line rather than
+# an `sbatch --partition=` override. So porting this script means editing BOTH lines
+# below: add the `#SBATCH --partition=` directive at the top, and name the same partition
+# here. Until someone does that deliberately, refuse rather than run somewhere forbidden.
+#
+# arubani needs more than a partition: the conda env activated further down,
+# `gflownet-pmo`, has never been built on that machine.
+ALLOWED_PARTITIONS=()   # e.g. ("research") on yerevann-cluster, ("a100") on arubani
+
+if (( ${#ALLOWED_PARTITIONS[@]} == 0 )); then
+  echo "ERROR: this script has no '#SBATCH --partition=' line and ALLOWED_PARTITIONS is" >&2
+  echo "       empty, so it is not ported to any machine. It would have run on" >&2
+  echo "       partition '${SLURM_JOB_PARTITION:-<unknown>}'. Add the #SBATCH directive" >&2
+  echo "       and fill in ALLOWED_PARTITIONS before submitting. See reports/MACHINES.md." >&2
+  exit 1
+fi
+
+if [[ ! " ${ALLOWED_PARTITIONS[*]} " == *" ${SLURM_JOB_PARTITION:-} "* ]]; then
+  echo "ERROR: running on partition '${SLURM_JOB_PARTITION:-<unknown>}', which is not in" >&2
+  echo "       ALLOWED_PARTITIONS (${ALLOWED_PARTITIONS[*]}). The '#SBATCH --partition='" >&2
+  echo "       line and ALLOWED_PARTITIONS have drifted apart." >&2
+  exit 1
+fi
+
 OUT_DIR="${OUT_DIR:?Please set OUT_DIR to the desired root for results + slurm logs (e.g. export OUT_DIR=/path/to/out)}"
 
 # Repo root:
