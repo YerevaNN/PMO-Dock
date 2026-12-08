@@ -15,6 +15,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from benchmark.actives_loader import actives_csv_path, actives_smiles_by_target
+from benchmark.splits import LEAD_BUDGET, LEAD_SEEDS
 
 try:
     import submitit
@@ -176,9 +177,14 @@ def main():
     )
     parser.add_argument("--targets", nargs="+", default=None, help="Optional subset of targets to run (default: all in actives.csv)")
     parser.add_argument("--hparam_config", type=str, default="genetic_gfn/hparams_tune.yaml")
-    parser.add_argument("--max_oracle_calls", type=int, default=3000)
+    # Budget and seed count come from the paper via benchmark/splits.py, not from
+    # literals. These used to read `default=3000` and `default=list(range(10))`: a 3x
+    # lead budget (the paper fixes 1000, section 2.2) at ten seeds where lead takes
+    # three, so a default run was 10x the protocol's oracle spend and its scores were
+    # not comparable with any leaderboard row.
+    parser.add_argument("--max_oracle_calls", type=int, default=LEAD_BUDGET)
     parser.add_argument("--freq_log", type=int, default=100)
-    parser.add_argument("--seeds", nargs="+", type=int, default=list(range(10)))
+    parser.add_argument("--seeds", nargs="+", type=int, default=list(LEAD_SEEDS))
     parser.add_argument("--max_seed_mols_per_target", type=int, default=0, help="0 = no limit; otherwise truncate seed_mols list per target.")
 
     # Executor params

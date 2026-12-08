@@ -152,6 +152,24 @@ def _slurm_scripts():
     return sorted(p for p in root.rglob("*.slurm") if ".git" not in p.parts)
 
 
+def _shell_launchers():
+    """Every `.slurm` plus every `.sh`.
+
+    The first version of the scan below globbed `*.slurm` only, and so walked straight
+    past `genetic_gfn/multi_objective/submit_lead_task_slurm.sh` -- a `#SBATCH` array
+    submitter that happens to carry a `.sh` suffix, and that ran lead at `SEEDS=(1 2 3
+    4 5)`. Extension is not a filing system; scan both.
+    """
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    return sorted(
+        p
+        for p in list(root.rglob("*.slurm")) + list(root.rglob("*.sh"))
+        if ".git" not in p.parts
+    )
+
+
 # Scripts whose hand-written seed list is deliberate and documented in the script itself.
 # A new entry needs a comment in the script saying why; it is not a place to park a bug.
 _SEED_LITERAL_EXEMPT = {
@@ -164,7 +182,7 @@ _SEED_LITERAL_EXEMPT = {
 
 
 def test_no_launcher_hardcodes_a_non_paper_seed_list():
-    """Every `--seeds <literals>` in a .slurm file must be a paper seed tuple.
+    """Every seed literal in a shell launcher must be a paper seed tuple.
 
     This is the generalisation of `test_sweep_scripts_default_to_the_paper_seed_count`,
     which only ever read one path.
@@ -176,21 +194,26 @@ def test_no_launcher_hardcodes_a_non_paper_seed_list():
     allowed = {HIT_SEEDS, LEAD_SEEDS, SPEC_SEEDS}
     offenders = []
 
-    for script in _slurm_scripts():
+    patterns = (
+        # `--seeds 0 1 2` (literals only; `--seeds $SEEDS` is the good path)
+        r"--seeds\s+((?:\d+\s+)*\d+)\s*\\?\s*$",
+        # `SEEDS="${SEEDS:-1 2 3 4 5}"`
+        r'SEEDS="\$\{SEEDS:-((?:\d+\s+)*\d+)\}"',
+        # `SEEDS=(1 2 3 4 5)` -- a bash array, as used by genetic_gfn's array submitter
+        r"^\s*SEEDS=\(\s*((?:\d+\s+)*\d+)\s*\)",
+    )
+
+    for script in _shell_launchers():
         rel = script.relative_to(root).as_posix()
         if rel in _SEED_LITERAL_EXEMPT:
             continue
         for line in script.read_text().splitlines():
             if line.lstrip().startswith("#"):
                 continue
-            # `--seeds 0 1 2` (literals only; `--seeds $SEEDS` is the good path)
-            m = re.search(r"--seeds\s+((?:\d+\s+)*\d+)\s*\\?\s*$", line)
-            if m and tuple(int(s) for s in m.group(1).split()) not in allowed:
-                offenders.append(f"{rel}: {line.strip()}")
-            # `SEEDS="${SEEDS:-1 2 3 4 5}"` style defaults
-            m = re.search(r'SEEDS="\$\{SEEDS:-((?:\d+\s+)*\d+)\}"', line)
-            if m and tuple(int(s) for s in m.group(1).split()) not in allowed:
-                offenders.append(f"{rel}: {line.strip()}")
+            for pattern in patterns:
+                m = re.search(pattern, line, re.M)
+                if m and tuple(int(s) for s in m.group(1).split()) not in allowed:
+                    offenders.append(f"{rel}: {line.strip()}")
 
     assert not offenders, "launchers with a seed list the paper does not license:\n" + "\n".join(
         offenders
@@ -210,7 +233,7 @@ def test_no_slurm_script_comments_inside_a_line_continuation():
     root = pathlib.Path(__file__).resolve().parents[2]
     offenders = []
 
-    for script in _slurm_scripts():
+    for script in _shell_launchers():
         prev = ""
         for lineno, line in enumerate(script.read_text().splitlines(), 1):
             continued = prev.rstrip().endswith("\\")
@@ -309,3 +332,82 @@ def test_spec_metric_k_is_ten_and_this_is_a_known_tension():
     from benchmark.metrics.task_metrics import metric_spec_margin_topk_mean
 
     assert inspect.signature(metric_spec_margin_topk_mean).parameters["k"].default == 10
+
+
+# ------------------------------------------------- Python submitters' argparse defaults
+# The shell scanners above cannot see a Python submitter. `genetic_gfn`'s lead beta sweep
+# defaulted to `--max_oracle_calls 3000` and `--seeds list(range(10))`: a 3x lead budget
+# (section 2.2 fixes 1000) at ten seeds where lead takes three, so a default invocation
+# spent ten times the protocol's oracle calls and produced scores comparable with
+# nothing. Parsed rather than imported, so an optional dependency (submitit) cannot turn
+# this into a skip.
+_SUBMITTER_CATEGORIES = {
+    "genetic_gfn/multi_objective/submit_lead_task_beta_sweep_submitit.py": "lead",
+    "genmol/genmol_lead_runner.py": "lead",
+    "genmol/scripts/exps/lead/run.py": "lead",
+    "genmol/scripts/exps/hit/run.py": "hit",
+}
+
+
+def _argparse_defaults(path, wanted):
+    """``{'--seeds': <ast>, ...}`` for the add_argument calls naming `wanted` options."""
+    import ast
+
+    out = {}
+    for node in ast.walk(ast.parse(path.read_text())):
+        if not (isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "add_argument"):
+            continue
+        if not node.args or not isinstance(node.args[0], ast.Constant):
+            continue
+        name = node.args[0].value
+        if name not in wanted:
+            continue
+        for kw in node.keywords:
+            if kw.arg == "default":
+                out[name] = kw.value
+    return out
+
+
+@pytest.mark.parametrize("rel,category", sorted(_SUBMITTER_CATEGORIES.items()))
+def test_submitter_defaults_match_the_paper(rel, category):
+    import ast
+    import pathlib
+
+    path = pathlib.Path(__file__).resolve().parents[2] / rel
+    if not path.exists():  # pragma: no cover - the map is maintained by hand
+        pytest.fail(f"{rel} is in _SUBMITTER_CATEGORIES but does not exist")
+
+    seeds = {"hit": HIT_SEEDS, "lead": LEAD_SEEDS, "spec": SPEC_SEEDS}[category]
+    budget = {"hit": HIT_BUDGET, "lead": LEAD_BUDGET, "spec": SPEC_BUDGET}[category]
+    defaults = _argparse_defaults(path, {"--seeds", "--max_oracle_calls"})
+
+    if "--max_oracle_calls" in defaults:
+        node = defaults["--max_oracle_calls"]
+        # A literal must equal the paper's budget; a name is assumed to be the constant
+        # imported from benchmark.splits, which the import check below pins.
+        if isinstance(node, ast.Constant):
+            assert node.value == budget, (
+                f"{rel}: --max_oracle_calls defaults to {node.value}, but {category} "
+                f"tasks have a budget of {budget}"
+            )
+
+    if "--seeds" in defaults:
+        node = defaults["--seeds"]
+        literal = None
+        if isinstance(node, ast.List) and all(isinstance(e, ast.Constant) for e in node.elts):
+            literal = tuple(e.value for e in node.elts)
+        if literal is not None:
+            assert literal == seeds, (
+                f"{rel}: --seeds defaults to {literal}, but {category} tasks use {seeds}"
+            )
+
+
+def test_genetic_gfn_lead_submitter_takes_its_defaults_from_splits():
+    """Pin the import, since the test above lets a NAME through unchecked."""
+    import pathlib
+
+    rel = "genetic_gfn/multi_objective/submit_lead_task_beta_sweep_submitit.py"
+    text = (pathlib.Path(__file__).resolve().parents[2] / rel).read_text()
+    assert "from benchmark.splits import LEAD_BUDGET, LEAD_SEEDS" in text
+    assert "default=LEAD_BUDGET" in text
+    assert "default=list(LEAD_SEEDS)" in text

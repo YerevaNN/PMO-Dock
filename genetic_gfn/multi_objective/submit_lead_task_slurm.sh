@@ -2,7 +2,7 @@
 #SBATCH --job-name=lead_task
 #SBATCH --output=logs/lead_task_%A_%a.out
 #SBATCH --error=logs/lead_task_%A_%a.err
-#SBATCH --array=1-90%20
+#SBATCH --array=1-27%20
 #SBATCH --time=48:00:00
 #SBATCH --mem=32G
 #SBATCH --gres=gpu:1
@@ -43,11 +43,19 @@ mkdir -p "${RESULTS_ROOT}"
 #   sbatch --chdir="$SLURM_ROOT" submit_lead_task_slurm.sh
 # so the relative logs/ path resolves inside $SLURM_ROOT.
 
-# Configuration: 3 targets × 5 seeds × 3 seed molecules × 2 thresholds = 90 tasks
+# Configuration: 3 targets × 3 seeds × 3 seed molecules × 1 threshold = 27 tasks
+#
+# Was `SEEDS=(1 2 3 4 5)` and `THRESHOLDS=(0.4 0.6)`, giving 90. Two corrections:
+#   * lead takes three random seeds, 0-2 (arXiv:2610.19011 section 2.2, and
+#     benchmark/splits.py LEAD_SEEDS). Starting at 1 also meant seed 0 was never run.
+#   * delta=0.4 is the paper's transfer study (Appendix F.3, which reports that settings
+#     tuned at 0.4 do NOT reliably transfer to 0.6). The leaderboard setting is 0.6 only
+#     -- benchmark/splits.py LEAD_SIM_THRESHOLD.
+# Keep `--array=1-27` in step with this; the array range below is NOT derived from it.
 TARGETS=('parp1' 'fa7' '5ht1b')
-SEEDS=(1 2 3 4 5)
+SEEDS=(0 1 2)
 SEED_MOL_INDICES=(0 1 2)
-THRESHOLDS=(0.4 0.6)
+THRESHOLDS=(0.6)
 
 # Calculate indices for this array task (1-indexed)
 TASK_ID=$((SLURM_ARRAY_TASK_ID - 1))
@@ -57,6 +65,16 @@ TASK_ID=$((SLURM_ARRAY_TASK_ID - 1))
 NUM_THRESHOLDS=${#THRESHOLDS[@]}
 NUM_SEED_MOLS=${#SEED_MOL_INDICES[@]}
 NUM_SEEDS=${#SEEDS[@]}
+
+# The `#SBATCH --array=` range above is a literal and cannot read these arrays, so the
+# two can drift. Without this check a task id past the end of the grid silently indexes
+# an empty TARGETS entry and runs with an empty target name instead of failing.
+NUM_COMBOS=$(( ${#TARGETS[@]} * NUM_SEEDS * NUM_SEED_MOLS * NUM_THRESHOLDS ))
+if (( TASK_ID < 0 || TASK_ID >= NUM_COMBOS )); then
+  echo "ERROR: array task ${SLURM_ARRAY_TASK_ID} is outside the grid of ${NUM_COMBOS}" \
+       "combinations. Fix the '#SBATCH --array=1-${NUM_COMBOS}' line." >&2
+  exit 1
+fi
 
 threshold_idx=$((TASK_ID % NUM_THRESHOLDS))
 remainder=$((TASK_ID / NUM_THRESHOLDS))

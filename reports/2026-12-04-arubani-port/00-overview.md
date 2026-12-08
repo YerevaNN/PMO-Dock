@@ -26,6 +26,13 @@ conformance audit (`09-launcher-conformance-audit.md`), which found and fixed th
 defects, one of them a `genetic_chemllama` launcher giving **lead a 3× budget**. A GPU
 backlog does **not** block CPU-only jobs: the test suite ran in 11 s as job `500455`.
 
+**2026-12-08** — the audit was extended to the other three methods
+(`10-audit-saturn-genmol-genetic-gfn.md`). `saturn` and `genmol` are clean; `genetic_gfn`
+had a lead submitter defaulting to **10x the protocol's oracle spend** (3000 calls × 10
+seeds, where lead is 1000 × 3) and a lead array running **δ = 0.4** alongside 0.6. Both
+fixed; no `genetic_gfn` lead result exists on this machine, so neither produced a number
+here.
+
 **Machine:** `arubani` (see `../MACHINES.md`, row added by this work). Every job id in
 the pre-existing REINVENT4 reports — `370266`, `370267`, `370454`, `374914` — belongs to
 `yerevann-cluster` and means nothing here.
