@@ -212,3 +212,80 @@ not in the test split (`p2_assert_test_task`).
    document is trying to prevent.
 3. **Only `reinvent4/slurm/` is ported.** `benchmark/slurm/`'s probes still carry
    `arubani` `#SBATCH` blocks; they are diagnostics, not experiments, and were left.
+
+## Do the queued `arubani` jobs still run correctly? (verified 2026-12-08)
+
+The user chose to leave `500428`, `500437`, `500438`, `500439` and `500444` queued here as
+well. They were submitted between 2026-12-05 and 2026-12-07, against earlier trees, and
+this change rewrote fourteen launchers under them. Two separate questions, both answered
+by measurement rather than by reading.
+
+### 1. The `.slurm` edits cannot reach them — proven, not assumed
+
+`sbatch` copies the batch script into SLURM's spool at submission; the job runs that copy.
+That is the standard behaviour, but the whole answer rests on it, so it was tested rather
+than cited. A one-line CPU job was submitted **held**, its file on disk edited, then
+released:
+
+```
+submitted 500480 on hold
+file on disk now says: echo "SCRIPT VERSION: EDITED AFTER SUBMISSION"
+released
+--- what actually ran ---
+SCRIPT VERSION: ORIGINAL (as submitted)
+```
+
+So every queued job runs the launcher text as it was when submitted. The machine-profile
+migration, `_machine.sh`, the removed inline paths — none of it is visible to them.
+
+### 2. What they DO read live, and whether it changed
+
+The spooled script still invokes the runners, configs, grids and plugins **from the
+working tree** at run time. That is the real exposure. Taking each job's submission time
+and the commit that was `HEAD` then:
+
+| job | tree at submission | live-read files changed since |
+|---|---|---|
+| `500428` (lead sweep) | `cf53e96` | `comp_pmodock.py`, `runner_common.py`, `reinvent_lead_runner.py`, `lead/hparams.yaml`, `splits.py` |
+| `500437/8/9` (hit) | `2361e32` | `comp_pmodock.py`, `splits.py` (the lead files it does not read) |
+| `500444` (lead screen) | `4fc9fa0` on disk | `splits.py`, and a comment in `lead/hparams.yaml` — it reads `screen_hparams.yaml` |
+
+`benchmark/splits.py`'s change is purely additive (three functions and a CLI; no existing
+constant touched). `reinvent4/lead/hparams.yaml`'s is **comment-only** — the stale
+"90 runs" cost figure — and changes no grid axis.
+
+`500428` is the one with real exposure: the entire `dock_gate` and warm-up-stage change
+(`4fc9fa0`) landed *after* it was queued, in three files it executes.
+
+### 3. The differential
+
+Reading the code says the new features are inert when unconfigured. That is what the code
+was designed to do, which is exactly why it is not evidence. So the configs `500428` will
+actually write were rebuilt in both trees — `git archive` of `cf53e96` and of `HEAD`,
+same grid (`lead/hparams.yaml`), same two points (exp-1, exp-11), same runner mutations:
+
+```
+3452  old.json      (tree as submitted)
+3452  new.json      (tree as it is now)
+diff  -> IDENTICAL
+
+exp-1  | stages: 1 | sigma: 128 | batch: 32 | budget: 1000 | max_steps: 6400 | dock_gate: <absent>
+exp-11 | stages: 1 | sigma: 128 | batch: 32 | budget: 1000 | max_steps: 6400 | dock_gate: <absent>
+```
+
+One stage, no `dock_gate` key, unchanged budget and step cap. `_gated()` returns an empty
+set at `dock_gate <= 0.0`, and `_write_gate_stats()` returns before opening a file on the
+same condition — so a gate-off run does not even gain a stray `gate_stats.json`.
+
+Both suites were then run on this machine: **job `500479`, 107 passed** (benchmark) and
+**job `500481`, 215 passed** (reinvent4) — the latter submitted through the *migrated*
+`tests.slurm`, so it verifies the profile mechanism inside a real SLURM job at the same
+time.
+
+**Conclusion: the five queued jobs are unaffected.** If they run here, they run the
+launcher text they were submitted with and produce the same configs they would have
+produced on 2026-12-05.
+
+One thing this does NOT cover: if the experiments are *resubmitted* here later, they will
+pick up the new launchers and need the `#SBATCH` blocks to still say `a100` — which
+`preflight.sh` checks, and which it currently passes.
