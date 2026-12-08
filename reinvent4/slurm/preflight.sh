@@ -34,6 +34,12 @@ if ! ( PROJECT_ROOT="$PROJECT_ROOT"; source reinvent4/slurm/_machine.sh ) >/dev/
 fi
 # shellcheck source=/dev/null
 source reinvent4/slurm/_machine.sh >/dev/null
+# _machine.sh runs `set -euo pipefail`, which LEAKS into this shell and overrides the
+# `set -uo pipefail` chosen at the top of this file. Under -e the first command that
+# returns non-zero kills this script mid-section, printing nothing further -- which reads
+# as "preflight stopped caring" rather than as an error. Restore the contract: this
+# script's whole job is to collect failures and keep going.
+set +e +o pipefail
 ok "profile $PMO_MACHINE resolved"
 ok "scratch root $SCRATCH_ROOT"
 
@@ -139,7 +145,10 @@ done
 head_ "8. Limits, for sizing the resource block"
 # Reported, not enforced. A resource block copied from another machine is usually wrong
 # in exactly these three numbers.
-real_defmem=$(scontrol show config 2>/dev/null | sed -n 's/^DefMemPerCPU *= *//p' | tr -dc '0-9')
+# `|| true`: scontrol prints the config and then exits 1 whenever the primary slurmctld
+# is reported down (it is on yerevann-cluster, where a backup serves it). The value is
+# still correct; only the status is not.
+real_defmem=$(scontrol show config 2>/dev/null | sed -n 's/^DefMemPerCPU *= *//p' | tr -dc '0-9' || true)
 real_qos=$(sacctmgr -nP show qos format=Name,MaxTRESPerUser 2>/dev/null \
            | awk -F'|' '$1=="normal"{print $2}')
 printf '  profile says: cpu cap %s, mem cap %sG, %s GPUs, DefMemPerCPU %s MB\n' \

@@ -37,9 +37,22 @@ if [[ -z "${PMO_MACHINE:-}" ]]; then
   # ClusterName is what SLURM itself calls this cluster, and is stable across nodes and
   # login shells in a way that a hostname is not. `dgx` is a node name; `arubani` is the
   # cluster. Fall back to the short hostname only if scontrol is unavailable.
+  # The trailing `|| true` is load-bearing. `scontrol show config` prints the whole
+  # config and THEN exits 1 whenever the primary slurmctld is reported down (it is on
+  # yerevann-cluster, where a backup serves and every other SLURM command works). With
+  # this file's `set -e` and `set -o pipefail`, that non-zero status killed the shell
+  # that sourced this file -- every launcher and preflight.sh died silently right here,
+  # after printing nothing. arubani's controller is up, so it never showed there.
   PMO_MACHINE="$(scontrol show config 2>/dev/null \
-    | sed -n 's/^ClusterName[[:space:]]*=[[:space:]]*//p' | tr -d '[:space:]')"
-  [[ -z "$PMO_MACHINE" ]] && PMO_MACHINE="$(hostname -s 2>/dev/null || echo unknown)"
+    | sed -n 's/^ClusterName[[:space:]]*=[[:space:]]*//p' | tr -d '[:space:]' || true)"
+  # NOT `[[ -z ... ]] && PMO_MACHINE=...`: when ClusterName resolves, that test is false,
+  # the enclosing `if` block returns 1, and this file's own `set -e` then kills the shell
+  # that sourced it -- every launcher, and preflight.sh, dying immediately after printing
+  # the profile banner. An `if` block returns 0 when its condition is false; a trailing
+  # `&&` list does not. Found porting to yerevann-cluster, where it broke everything.
+  if [[ -z "$PMO_MACHINE" ]]; then
+    PMO_MACHINE="$(hostname -s 2>/dev/null || echo unknown)"
+  fi
 fi
 
 _pmo_profile="$_pmo_machines_dir/$PMO_MACHINE.env"
