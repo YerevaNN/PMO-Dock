@@ -451,3 +451,90 @@ def test_unported_launcher_refuses_to_run():
         "'unported' branch and this test, and fill the list in instead"
     )
     assert "ALLOWED_PARTITIONS=()" in text, f"{rel} lost its unported guard"
+
+
+# --------------------------------------------------------------- machine portability
+# Every reinvent4 launcher used to carry arubani's paths as its own defaults, so moving
+# to a second machine meant editing a dozen script bodies with a silent wrong answer
+# (wrong conda env, results written somewhere unintended) as the failure mode. The
+# bodies are now machine-neutral and one profile per machine holds the paths; these
+# tests keep them that way. See reports/2026-12-04-arubani-port/11-porting-the-experiments.md.
+_MACHINE_PATHS = ("/nfs/dgx", "/mnt/weka", "$HOME/miniforge3", "$HOME/projects")
+
+# The `#SBATCH` block is exempt by necessity: SLURM reads those directives before any
+# shell runs, so they cannot read a profile. `preflight.sh` checks them instead.
+def _code_lines(path):
+    for lineno, line in enumerate(path.read_text().splitlines(), 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        yield lineno, line
+
+
+def _reinvent4_launchers():
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    return sorted((root / "reinvent4" / "slurm").glob("*.slurm"))
+
+
+def test_launcher_bodies_name_no_machine_specific_path():
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    offenders = []
+    for script in _reinvent4_launchers():
+        for lineno, line in _code_lines(script):
+            for needle in _MACHINE_PATHS:
+                if needle in line:
+                    rel = script.relative_to(root).as_posix()
+                    offenders.append(f"{rel}:{lineno}: {line.strip()}")
+    assert not offenders, (
+        "machine-specific paths in launcher bodies; they belong in "
+        "reinvent4/slurm/machines/<name>.env:\n" + "\n".join(offenders)
+    )
+
+
+def test_every_launcher_sources_the_machine_profile():
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    missing = [
+        s.relative_to(root).as_posix()
+        for s in _reinvent4_launchers()
+        if 'source "$PROJECT_ROOT/reinvent4/slurm/_machine.sh"' not in s.read_text()
+    ]
+    assert not missing, "launchers not reading the machine profile:\n" + "\n".join(missing)
+
+
+def test_machine_profiles_set_every_required_key():
+    """A profile missing a key fails at run time, inside a queued job. Catch it here."""
+    import pathlib
+
+    required = ("PMO_SCRATCH_ROOT", "PMO_ORACLE_PY", "PMO_ALLOWED_PARTITIONS", "PMO_LOG_ROOT")
+    root = pathlib.Path(__file__).resolve().parents[2]
+    machines = root / "reinvent4" / "slurm" / "machines"
+
+    profiles = sorted(machines.glob("*.env"))
+    assert profiles, f"no machine profiles in {machines}"
+    assert (machines / "template.env").exists(), "the template profile is gone"
+
+    for profile in profiles:
+        text = profile.read_text()
+        for key in required:
+            assert f"{key}=" in text, f"{profile.name} does not set {key}"
+
+
+def test_the_template_profile_holds_no_real_paths():
+    """Copying the template must not quietly inherit another machine's filesystem."""
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    text = (root / "reinvent4" / "slurm" / "machines" / "template.env").read_text()
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if line.strip().startswith("#") or "=" not in line:
+            continue
+        for needle in _MACHINE_PATHS:
+            assert needle not in line, (
+                f"template.env:{lineno} carries a real path ({needle}): {line.strip()}"
+            )

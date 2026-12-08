@@ -19,7 +19,11 @@
 
 set -euo pipefail
 
-export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
+# PROJECT_ROOT defaults to the directory sbatch was run from, which is the repo root --
+# machine-neutral, unlike the old $HOME/projects/PMO-Dock default. Everything else
+# (scratch, interpreters, conda) comes from the machine profile; see _machine.sh.
+export PROJECT_ROOT="${PROJECT_ROOT:-${SLURM_SUBMIT_DIR:-$PWD}}"
+source "$PROJECT_ROOT/reinvent4/slurm/_machine.sh"
 cd "$PROJECT_ROOT"
 
 echo "host: $(hostname)  job: ${SLURM_JOB_ID:-none}"

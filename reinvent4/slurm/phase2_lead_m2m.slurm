@@ -69,9 +69,13 @@ TARGET="${TARGETS[$SHARD]:?array index $SHARD is outside 0-4}"
 
 # The held-out start molecules for THIS target, read from benchmark/splits.py rather than
 # written out here, so the script cannot drift from the split the tests pin.
-export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
+# PROJECT_ROOT defaults to the directory sbatch was run from, which is the repo root --
+# machine-neutral, unlike the old $HOME/projects/PMO-Dock default. Everything else
+# (scratch, interpreters, conda) comes from the machine profile; see _machine.sh.
+export PROJECT_ROOT="${PROJECT_ROOT:-${SLURM_SUBMIT_DIR:-$PWD}}"
+source "$PROJECT_ROOT/reinvent4/slurm/_machine.sh"
 START_MOLS="${START_MOLS:-$(cd "$PROJECT_ROOT" && PYTHONPATH="$PROJECT_ROOT" \
-  "${SCRATCH_ROOT:-/nfs/dgx/raid/chem/$USER}/envs/reinvent4/bin/python" -c \
+  "$REINVENT_PY" -c \
   "from benchmark.splits import LEAD_TEST_TASKS
 print(' '.join(str(m) for t, m in sorted(LEAD_TEST_TASKS) if t == '$TARGET'))")}"
 [[ -n "$START_MOLS" ]] || { echo "no held-out start molecules for $TARGET" >&2; exit 2; }

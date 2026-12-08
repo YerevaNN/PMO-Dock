@@ -28,15 +28,16 @@
 
 set -euo pipefail
 
-export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
-export SCRATCH_ROOT="${SCRATCH_ROOT:-${WEKA_ROOT:-/nfs/dgx/raid/chem/$USER}}"
+# PROJECT_ROOT defaults to the directory sbatch was run from, which is the repo root --
+# machine-neutral, unlike the old $HOME/projects/PMO-Dock default. Everything else
+# (scratch, interpreters, conda) comes from the machine profile; see _machine.sh.
+export PROJECT_ROOT="${PROJECT_ROOT:-${SLURM_SUBMIT_DIR:-$PWD}}"
+source "$PROJECT_ROOT/reinvent4/slurm/_machine.sh"
 # Kept apart from $SCRATCH_ROOT/results so a smoke run never lands among benchmark numbers.
 export OUT_DIR="${OUT_DIR:-$SCRATCH_ROOT/results-smoke}"
 export REINVENT_PRIOR_BASE="${REINVENT_PRIOR_BASE:-$SCRATCH_ROOT/large-assets/reinvent4/src/priors}"
 export PYTHONPATH="$PROJECT_ROOT:$PROJECT_ROOT/reinvent4/plugins:${PYTHONPATH:-}"
 
-ORACLE_PY="${ORACLE_PY:-$HOME/miniforge3/envs/genmol/bin/python}"
-REINVENT_PY="$SCRATCH_ROOT/envs/reinvent4/bin/python"
 BUDGET="${BUDGET:-300}"
 TARGET="${TARGET:-parp1}"
 # Constraints to score the history against. Defaults to hit.<TARGET>; set it for a
@@ -49,7 +50,6 @@ CONFIG="${CONFIG:-reinvent4/configs/hit.json}"
 export NUM_CPU_DOCK="${NUM_CPU_DOCK:-2}"
 export MAX_CONCURRENT_DOCKING="${MAX_CONCURRENT_DOCKING:-$(( ${SLURM_CPUS_PER_TASK:-32} / NUM_CPU_DOCK ))}"
 # obabel is resolved off PATH by benchmark/docking_oracle/docking.py.
-export PATH="$(dirname "$ORACLE_PY"):$PATH"
 
 echo "host:    $(hostname)  job: ${SLURM_JOB_ID:-none}"
 echo "oracle:  $ORACLE_PY"

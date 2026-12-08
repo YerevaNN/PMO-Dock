@@ -26,6 +26,12 @@ conformance audit (`09-launcher-conformance-audit.md`), which found and fixed th
 defects, one of them a `genetic_chemllama` launcher giving **lead a 3× budget**. A GPU
 backlog does **not** block CPU-only jobs: the test suite ran in 11 s as job `500455`.
 
+**2026-12-08 (later)** — the REINVENT4 launchers were made machine-portable so the
+queued experiments can be run elsewhere while `arubani` is blocked
+(`11-porting-the-experiments.md`). Paths now come from one profile per machine
+(`reinvent4/slurm/machines/<name>.env`), script bodies are machine-neutral, and
+`reinvent4/slurm/preflight.sh` checks a new machine before anything is queued.
+
 **2026-12-08** — the audit was extended to the other three methods
 (`10-audit-saturn-genmol-genetic-gfn.md`). `saturn` and `genmol` are clean; `genetic_gfn`
 had a lead submitter defaulting to **10x the protocol's oracle spend** (3000 calls × 10

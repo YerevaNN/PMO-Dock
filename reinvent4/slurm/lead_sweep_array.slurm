@@ -119,18 +119,18 @@ N_TASKS_PER_COMBO=6
 WANT_WORKERS=$(( COMBOS_PER_TASK * N_SEEDS * N_TASKS_PER_COMBO ))
 MAX_WORKERS="${MAX_WORKERS:-$(( WANT_WORKERS > 9 ? 9 : WANT_WORKERS ))}"
 
-export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
-export SCRATCH_ROOT="${SCRATCH_ROOT:-${WEKA_ROOT:-/nfs/dgx/raid/chem/$USER}}"
+# PROJECT_ROOT defaults to the directory sbatch was run from, which is the repo root --
+# machine-neutral, unlike the old $HOME/projects/PMO-Dock default. Everything else
+# (scratch, interpreters, conda) comes from the machine profile; see _machine.sh.
+export PROJECT_ROOT="${PROJECT_ROOT:-${SLURM_SUBMIT_DIR:-$PWD}}"
+source "$PROJECT_ROOT/reinvent4/slurm/_machine.sh"
 SWEEP_ROOT="$SCRATCH_ROOT/results/sweeps/lead-${SLURM_ARRAY_JOB_ID:-local}"
 export OUT_DIR="$SWEEP_ROOT/shard-${RANGE_START}-$(( RANGE_END - 1 ))"
 export REINVENT_PRIOR_BASE="${REINVENT_PRIOR_BASE:-$SCRATCH_ROOT/large-assets/reinvent4/src/priors}"
 export PYTHONPATH="$PROJECT_ROOT:$PROJECT_ROOT/reinvent4/plugins:${PYTHONPATH:-}"
 
-ORACLE_PY="${ORACLE_PY:-$HOME/miniforge3/envs/genmol/bin/python}"
-REINVENT_PY="$SCRATCH_ROOT/envs/reinvent4/bin/python"
 
 export NUM_CPU_DOCK="${NUM_CPU_DOCK:-2}"
-export PATH="$(dirname "$ORACLE_PY"):$PATH"
 
 TARGETS="${TARGETS:-parp1 fa7 5ht1b}"
 START_MOLS="${START_MOLS:-0 1}"

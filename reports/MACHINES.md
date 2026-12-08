@@ -125,3 +125,16 @@ Machine-specific values hardcoded in the repo, from the `arubani` side:
 3. Put the **Machine:** line in every new report written there.
 4. If a single investigation spans two machines, say so per result — the job id and node
    belong next to the number, not just at the top of the file.
+
+## Adding a machine
+
+Since 2026-12-08 the REINVENT4 launchers read their paths from
+`reinvent4/slurm/machines/<name>.env`, selected by SLURM's `ClusterName`. Adding a
+machine means writing that file and adapting each script's `#SBATCH` block — nothing in
+a script body. `reinvent4/slurm/preflight.sh` checks both against the machine before
+anything is queued. The procedure is
+`reports/2026-12-04-arubani-port/11-porting-the-experiments.md`.
+
+**Add a row above before using a new short name**, and record the machine's Open Babel
+version in it: docking scores are not comparable molecule-for-molecule across versions,
+so a leaderboard row must come from a single machine.
