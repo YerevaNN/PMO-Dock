@@ -226,7 +226,17 @@ def apply_warmup_stage(config: dict, lead_smiles: str) -> dict:
                                 {
                                     "name": "sim_to_lead",
                                     "weight": 1.0,
-                                    "params": {"lead_smiles": [lead_smiles]},
+                                    # A PLAIN STRING, not [lead_smiles]. REINVENT4
+                                    # collects endpoint params itself:
+                                    # scoring/config.py:collect_params appends one entry
+                                    # per endpoint, so a scalar here arrives at the
+                                    # component as the [str] its Parameters declares.
+                                    # Passing a list meant it arrived as [[str]] and
+                                    # pydantic rejected every warm-up config -- all 72
+                                    # runs of job 426165's warm-up half died in three
+                                    # minutes. reinvent_lead_runner.py:250 hands PMODock
+                                    # the same scalar for the same reason.
+                                    "params": {"lead_smiles": lead_smiles},
                                 }
                             ]
                         }

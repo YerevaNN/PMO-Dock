@@ -203,7 +203,10 @@ def test_warmup_pins_the_fingerprint_and_the_termination_band():
     warmup = cfg["stage"][0]
 
     params = warmup["scoring"]["component"][0]["LeadSimilarity"]["endpoint"][0]["params"]
-    assert params["lead_smiles"] == [LEAD]
+    # A PLAIN STRING. REINVENT4 wraps endpoint params itself -- see
+    # test_warmup_scoring_survives_reinvent4s_own_param_collection below, which is the
+    # test this one is NOT: asserting [LEAD] here is what let the double-wrap ship.
+    assert params["lead_smiles"] == LEAD
 
     assert warmup["termination"] == "simple"
     assert warmup["max_score"] == 0.65
@@ -333,3 +336,52 @@ def test_generated_warmup_config_validates_against_upstream():
     set_budget(cfg, 1000, steps_slack=200)
     apply_warmup_stage(cfg, LEAD)
     ReinventConfig(**cfg)
+
+
+def test_warmup_scoring_survives_reinvent4s_own_param_collection():
+    """Build the warm-up stage the way REINVENT4 does, not the way we hope it does.
+
+    REGRESSION, job 426165. Every other test in this file constructs a component by
+    calling ``Parameters(lead_smiles=[LEAD])`` directly, which skips the one step that
+    was broken: ``reinvent.scoring.config.collect_params`` appends ONE ENTRY PER ENDPOINT
+    into a list per key, so a scalar in the config arrives at the component as the
+    ``List[str]`` its ``Parameters`` declares. ``apply_warmup_stage`` passed a list, it
+    arrived as ``[[str]]``, and pydantic rejected it with
+
+        lead_smiles.0  Input should be a valid string  [input_type=list]
+
+    All 72 runs of the mechanism screen's warm-up half died on that, three minutes in,
+    while the suite stayed green. Going through ``get_components`` is what closes the gap.
+    """
+    from reinvent.scoring.config import get_components
+
+    cfg = lead_config(enabled=True)
+    apply_warmup_stage(cfg, LEAD)
+    warmup_components = cfg["stage"][0]["scoring"]["component"]
+
+    components = get_components(warmup_components)
+    assert len(components.scorers) == 1
+    _names, component, _transforms, _weights = components.scorers[0].params
+    # comp_lead_similarity reads params.lead_smiles[0]; the string must survive intact.
+    assert component.lead_smiles == LEAD
+
+
+def test_both_lead_components_are_handed_the_lead_the_same_way():
+    """The warm-up and the scoring stage must agree on the shape of ``lead_smiles``.
+
+    They are written in different files -- ``runner_common.apply_warmup_stage`` and
+    ``reinvent_lead_runner`` via ``pmodock_params`` -- and both feed components whose
+    ``Parameters`` declare ``List[str]`` and read ``[0]``. One passing a scalar and the
+    other a list is exactly the divergence that broke the screen, and nothing but this
+    test couples them.
+    """
+    cfg = lead_config(enabled=True)
+    pmodock_params(cfg)["lead_smiles"] = LEAD
+    apply_warmup_stage(cfg, LEAD)
+
+    warmup_value = (cfg["stage"][0]["scoring"]["component"][0]["LeadSimilarity"]
+                    ["endpoint"][0]["params"]["lead_smiles"])
+    scoring_value = pmodock_params(cfg)["lead_smiles"]
+
+    assert warmup_value == scoring_value == LEAD
+    assert not isinstance(warmup_value, list)

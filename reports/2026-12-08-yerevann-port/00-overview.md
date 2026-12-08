@@ -89,10 +89,20 @@ the versions matched rather than having to assume.
 
 ## Open items
 
-- [ ] **Fix `runner_common.py:229`** — it writes `{"lead_smiles": [lead_smiles]}` where
-      the value is already wrapped by REINVENT4, so every warm-up config is rejected.
-      `test_warmup_and_gate.py:206` cannot catch it: it builds the component directly and
-      never exercises the wrapping. Add a test that does, then resubmit C's shards 4-7.
+- [x] **`runner_common.py:229` fixed** 2026-12-08. It wrote `{"lead_smiles": [lead_smiles]}`
+      where `reinvent.scoring.config.collect_params` already appends one entry per
+      endpoint, so the component received `[[str]]` and pydantic rejected every warm-up
+      config. Now a plain string, matching `reinvent_lead_runner.py:250`. Two regression
+      tests added: one drives `get_components`, REINVENT4's own parameter collection,
+      which is the step the old test skipped; one couples the warm-up and scoring stages
+      so they cannot diverge again. **Proved to fail against the pre-fix code** on job
+      426559 (a throwaway copy with the defect restored) and to pass on job 426555
+      (2 failed, 215 passed — the 2 are the pre-existing untracked-launcher failures).
+      C's shards 4-7 resubmitted as **job 426560**.
+- [ ] Score the screen across BOTH submissions once 426560 lands:
+      `sbatch reinvent4/slurm/analyze_lead_screen.slurm 426165 426560`. Arms 0-3 live
+      under `lead-426165`, arms 4-7 under `lead-426560`; the launcher now takes several
+      job ids for exactly this.
 - [ ] **Raise the `%2` / `%4` array throttles.** They were sized from `arubani`'s
       128-CPU QOS cap; here the binding limit is `researcher: gres/gpu=14`. Tasks sat
       `PENDING` with reason `JobArrayTaskLimit` while GPUs were free.

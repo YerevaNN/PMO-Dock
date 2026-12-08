@@ -84,15 +84,18 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line)}
   <h1>Hyperparameter selection for REINVENT4 on PMO-Dock:<br>a hit-task grid and a lead-mechanism screen</h1>
   <p class="byline">Phase 1 validation study · machine <b>yerevann-cluster</b> · branch <code>reinvent4</code> at <code>0f258fe</code></p>
   <div class="docmeta">
-    <span>2026-12-08</span><span>status: partial — 4 of 12 grid points</span>
+    <span>2026-12-08</span><span>status: partial — hit 4 of 12 grid points; lead screen re-running</span>
     <span>budget B=3000 (hit), B=1000 (lead)</span><span>Open Babel 3.1.0</span>
+    <span>generators: Reinvent RNN (hit) · Mol2Mol transformer (lead)</span>
   </div>
 </header>
 
 <div class="abstract">
   <p><b>Question.</b> Which REINVENT4 hyperparameters, if any, move PMO-Dock performance enough
-  to justify a tuned configuration — and do two proposed mechanisms, a similarity warm-up and a
-  docking gate, improve the lead tasks?</p>
+  to justify a tuned configuration for the <b>Reinvent RNN</b> on hit tasks — and do two
+  proposed mechanisms, a similarity warm-up and a docking gate, improve the <b>Mol2Mol
+  transformer</b> on lead tasks? These are two different models and the questions are
+  independent.</p>
   <p><b>Result.</b> With <code>sigma</code> held at 128, neither <code>batch_size</code>
   (F<sub>1,87</sub>&nbsp;=&nbsp;2.08, p&nbsp;=&nbsp;0.15) nor the diversity filter's
   <code>bucket_size</code> (F<sub>1,87</sub>&nbsp;=&nbsp;0.01, p&nbsp;=&nbsp;0.93) measurably
@@ -121,10 +124,10 @@ the leaderboard row, and the launcher refuses a test target outright
 
 <div class="scroll">
 <table>
-<thead><tr><th>Task</th><th class="n">B</th><th class="n">Seeds</th><th>Validation</th><th>Held out</th><th>Reported metric</th></tr></thead>
+<thead><tr><th>Task</th><th>Generator</th><th class="n">B</th><th class="n">Seeds</th><th>Validation</th><th>Reported metric</th></tr></thead>
 <tbody>
-<tr><td>hit</td><td class="n">3000</td><td class="n">10</td><td class="m">parp1, fa7, 5ht1b</td><td class="m">braf, jak2</td><td>hit rate: % of <i>B</i> satisfying H</td></tr>
-<tr><td>lead</td><td class="n">1000</td><td class="n">3</td><td class="m">6 (target, seed-molecule) pairs</td><td class="m">—</td><td>top-1 docking among H-passers</td></tr>
+<tr><td>hit</td><td><b>Reinvent</b> <span class="fn">RNN, de novo</span></td><td class="n">3000</td><td class="n">10</td><td class="m">parp1, fa7, 5ht1b</td><td>hit rate: % of <i>B</i> satisfying H</td></tr>
+<tr><td>lead</td><td><b>Mol2Mol</b> <span class="fn">transformer, seeded</span></td><td class="n">1000</td><td class="n">3</td><td class="m">6 (target, seed-molecule) pairs</td><td>top-1 docking among H-passers</td></tr>
 </tbody>
 </table>
 </div>
@@ -133,6 +136,41 @@ the leaderboard row, and the launcher refuses a test target outright
 corrected from three to ten on 2026-12-06 and is pinned by
 <code>test_paper_conformance.py</code>; the sentence fixing it closes the task definition and is not
 an evaluation-only rule.</p>
+
+<h3>1.1 The two generators are different models</h3>
+<p>This study tunes <b>two different networks</b>, and no result transfers between them.
+Both are REINVENT4 priors, read from the configuration each run writes beside its history:</p>
+
+<div class="scroll">
+<table>
+<thead><tr><th>Experiment</th><th>Prior</th><th>Architecture</th><th>Sampling</th><th>Start point</th></tr></thead>
+<tbody>
+<tr><td>A — hit grid</td><td class="m">.reinvent → reinvent.prior</td><td>RNN language model over SMILES</td><td class="m">not set — <code>sample_strategy</code> is inert for the RNN</td><td>de novo — no seed molecule</td></tr>
+<tr><td>B, C — lead</td><td class="m">.m2m_high → mol2mol_high_similarity.prior</td><td>Mol2Mol <b>transformer</b> (molecule-to-molecule)</td><td class="m">multinomial, temperature 1.0, distance_threshold 100</td><td>seeded with the lead molecule x₀ (<code>seed.smi</code>)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>The Mol2Mol prior is chosen by similarity tier — <code>≥ 0.5 → .m2m_high</code>, below it
+<code>.m2m_medium</code> — so the δ = 0.6 lead tasks in this study all run the
+high-similarity prior. The launcher passes <code>--generator mol2mol</code> explicitly;
+LibInvent, the scaffold-decoration alternative, is a Phase 2 arm and appears nowhere here.</p>
+
+<div class="callout warn">
+  <b>Do not carry §4's null across to the lead tasks.</b> The hit grid varies
+  <code>sigma</code>, <code>batch_size</code> and <code>bucket_size</code> on an
+  <i>RNN sampling de novo</i>; the lead screen holds every generator knob frozen on a
+  <i>seeded transformer</i>. The architectures differ, the budgets differ by 3×, and the
+  metric is a rate in one case and a single best docking score in the other. The one knob
+  that appears in both grids, <code>bucket_size</code>, is the only quantity for which a
+  comparison is even meaningful.
+</div>
+
+<p class="fn">This is also why <code>temperature</code> is absent from the hit grid but
+frozen rather than absent in the lead screen: <code>setup_sampler.py</code> gates it on
+transformer priors, so it is inert for the Reinvent RNN and would have burned an axis on a
+parameter that does nothing — while on Mol2Mol it is live, and deliberately held at the
+shipped 1.0 so the control arm stays the shipped method.</p>
 
 <h4>The hit indicator</h4>
 <div class="eq">H(x) = 1  ⟺  QED(x) ∈ [0.50, 1.00]  ∧  SA(x) ∈ [1.00, 5.00]  ∧  s<sup>(t)</sup>(x) ∈ [s<sub>min</sub>(t), 20]</div>
@@ -152,7 +190,7 @@ pilot measured 89.67% under the tier-only keys and 0% with the floor applied.</p
 <!-- ══════════════════ 2 ══════════════════ -->
 <h2>2 · Experimental design</h2>
 
-<h3>2.1 Hit grid</h3>
+<h3>2.1 Hit grid — Reinvent RNN</h3>
 <p>Three axes, 12 combinations, each run on 3 validation targets × 10 seeds = 360 runs at full
 coverage.</p>
 
@@ -185,7 +223,7 @@ analysed on a <b>log</b> scale because the targets differ by an order of magnitu
 a block design assumes would be false. A hyperparameter that helps is assumed to help
 proportionally.</p>
 
-<h3>2.3 Lead mechanism screen</h3>
+<h3>2.3 Lead mechanism screen — Mol2Mol transformer</h3>
 <p>Every generator knob is frozen at the shipped <code>lead_m2m.json</code> value; the axes are the
 two new mechanisms and the filter they interact with — 2×2×2 = 8 arms, each over 6 validation pairs
 × 3 seeds = 18 runs. Arm 0 is the shipped configuration exactly, so the control is literally the
@@ -371,6 +409,20 @@ excluded from the mean. <i>fallback</i> counts runs over all 18 scored, includin
   on its own, so the mechanism is confirmed in direction but not quantified.
 </div>
 
+<div class="callout ok">
+  <b>Fixed and resubmitted, 2026-12-08.</b> <code>runner_common.py:229</code> now passes the lead
+  as a plain string, matching the path the surviving arms already run on. Two regression tests were
+  added: one drives REINVENT4's own <code>get_components</code> — the parameter-collection step the
+  previous test skipped, and the only place the defect was visible — and one couples the warm-up and
+  scoring stages so they cannot diverge again. Both were <b>proved to fail against the pre-fix
+  code</b> (job 426559, run on a throwaway copy with the defect restored) and to pass after it
+  (job 426555: 2 failed, 215 passed, the two being the pre-existing untracked-launcher failures).
+  Arms 4–7 are re-running as <b>job 426560</b>, sized from this study's own measurements — 7:00:00
+  and 24G against a measured maximum of 2:37:23 and 15.9&nbsp;GiB — rather than the 22:30:00 and 48G
+  the first attempt reserved. <b>Section 5 above records the failed run and is not superseded by the
+  rerun</b>; it will be when 426560 is scored across both submissions.
+</div>
+
 <h3>5.1 What can and cannot be said</h3>
 <p>Arms 0 and 1 form a clean, fully-budgeted 18-run contrast on <code>bucket_size</code> alone:
 9.072 against 8.544, a difference of 0.53 against standard deviations near 2.0. With roughly half of
@@ -402,17 +454,20 @@ are present here. No test covering the metric path or the runners is affected.</
 <!-- ══════════════════ 7 ══════════════════ -->
 <h2>7 · Conclusions</h2>
 <ol>
-<li><b>Do not tune <code>batch_size</code> or <code>bucket_size</code> for hit tasks.</b> Their
+<li><b>Do not tune <code>batch_size</code> or <code>bucket_size</code> for the Reinvent RNN on hit tasks.</b> Their
 effects are bounded below the threshold at which a tuned configuration would be worth defending, and
 an independent full sweep on a second machine agrees.</li>
 <li><b>Seed count is load-bearing.</b> Within-arm seed spread reaches 4.33 points on 5ht1b against
 arm differences under 0.9. The move from three seeds to ten is what makes the bound in §4.3
 narrow enough to be useful.</li>
 <li><b>Wait for <code>sigma</code>.</b> It is the axis with an actual prior — saturn's best is 256,
-not the default 128 — and it is the one the data cannot yet speak to.</li>
-<li><b>The lead screen must be re-run, not re-analysed.</b> Fix
-<code>runner_common.py:229</code>, add a test that exercises parameter wrapping end-to-end, and
-resubmit arms 4–7.</li>
+not the default 128 — and it is the one the data cannot yet speak to. It is also the only hit
+axis whose result would plausibly carry to the Mol2Mol runs, since it scales the likelihood
+term rather than the sampler.</li>
+<li><b>The lead screen had to be re-run, not re-analysed</b> — done the same day.
+<code>runner_common.py:229</code> is fixed, two regression tests now cover REINVENT4's parameter
+collection, and arms 4–7 are re-running as job 426560. Until they land and both submissions are
+scored together, the screen still has no result.</li>
 <li><b>Reconsider the lead task's budget before trusting any lead comparison.</b> At B = 1000, two to
 three molecules per run satisfy H and about half of all runs fall back to the seed's score. Arms will
 separate on a handful of molecules, which is a property of the task as configured, not of the
