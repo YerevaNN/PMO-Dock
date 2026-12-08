@@ -35,7 +35,7 @@
 # that measurement has since cut to 2.3 s at 64 cores). The split changes when it starts
 # and what a failure costs, not how long it runs.
 #SBATCH --job-name=reinvent4_p2_spec
-#SBATCH --partition=a100
+#SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 # 64, RAISED from 24 on 2026-12-06, and the reason is GPU-hours rather than wall-clock.
@@ -102,8 +102,8 @@
 # Spec remains the one place in Phase 2 with no resume path, so the margin is deliberate;
 # it is now 1.56x on a measurement instead of 1.5x on an estimate that was 24% high.
 #SBATCH --time=9:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_p2_spec/%A_%a.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_p2_spec/%A_%a.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_p2_spec/%A_%a.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_p2_spec/%A_%a.err
 
 set -euo pipefail
 

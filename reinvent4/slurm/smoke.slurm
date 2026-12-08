@@ -16,15 +16,15 @@
 #   history.csv must hold EXACTLY --max_oracle_calls data rows. That is the budget
 #   invariant the unit tests pin against a fake sampler; here it meets the real one.
 #SBATCH --job-name=reinvent4_smoke
-#SBATCH --partition=a100
+#SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=64G
 #SBATCH --gres=gpu:1
 #SBATCH --time=4:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_smoke/%j.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_smoke/%j.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_smoke/%j.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_smoke/%j.err
 
 set -euo pipefail
 

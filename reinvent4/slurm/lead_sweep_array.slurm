@@ -49,7 +49,7 @@
 # duplication, so the gated and warmed arms should come in faster -- the estimate is an
 # upper bound for them and a fair one only for exp-0.
 #SBATCH --job-name=rv4_lead_sweep
-#SBATCH --partition=a100
+#SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 # Same arithmetic as the hit sweep: QOS normal caps the user at cpu=128, so 32 CPUs per
@@ -98,8 +98,8 @@
 # 7 h holds the 6-run screen (500416 used 3.5 h). It has NOT been shown to hold a 54-run
 # sweep shard; that number is pending the exp-1/exp-11 screen (job 500428).
 #SBATCH --time=7:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/rv4_lead_sweep/%A_%a.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/rv4_lead_sweep/%A_%a.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/rv4_lead_sweep/%A_%a.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/rv4_lead_sweep/%A_%a.err
 
 set -euo pipefail
 

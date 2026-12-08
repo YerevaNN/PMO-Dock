@@ -5,18 +5,20 @@
 # Reads 108 history.csv (3 targets x 12 combinations x 3 seeds) and scores each with
 # benchmark/metrics/task_metrics.py. No docking: the scores are already in the CSVs, so
 # this is pandas over ~324k rows and finishes in under a minute. It runs under SLURM
-# anyway because `dgx` is shared and nothing in this project runs in the login shell.
+# anyway because the login node is shared and nothing in this project runs in a login
+# shell.
 #
-# arubani has no CPU-only partition, so this is `a100` without --gres.
+# CPU-only. On yerevann-cluster that is `research_cpu`; on arubani, which has no
+# CPU-only partition, it is `a100` with no --gres.
 #SBATCH --job-name=rv4_select_hit
-#SBATCH --partition=a100
+#SBATCH --partition=research_cpu
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --time=0:20:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/rv4_select_hit/%j.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/rv4_select_hit/%j.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/rv4_select_hit/%j.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/rv4_select_hit/%j.err
 
 set -euo pipefail
 

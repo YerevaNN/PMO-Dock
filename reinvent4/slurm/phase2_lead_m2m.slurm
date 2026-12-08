@@ -21,7 +21,7 @@
 # mint a leaderboard number at an unchosen configuration. Clear the flag only after the
 # sweep has picked one and BEST_HPARAMS.md records it.
 #SBATCH --job-name=reinvent4_p2_lead_m2m
-#SBATCH --partition=a100
+#SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 # 120 / 5 tasks; same cap arithmetic as phase2_hit.slurm -- concurrency is
@@ -48,8 +48,8 @@
 # Job 500362 is the first Mol2Mol run at the real 1000-call budget; read its wall-clock
 # and replace this paragraph with a measurement.
 #SBATCH --time=3:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_p2_lead_m2m/%A_%a.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_p2_lead_m2m/%A_%a.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_p2_lead_m2m/%A_%a.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_p2_lead_m2m/%A_%a.err
 
 set -euo pipefail
 

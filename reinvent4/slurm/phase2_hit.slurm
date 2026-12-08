@@ -27,7 +27,7 @@
 # an 8-CPU probe from another session, and the 8 spare cores let a smoke or probe job
 # coexist with the leaderboard run instead of blocking it.
 #SBATCH --job-name=reinvent4_p2_hit
-#SBATCH --partition=a100
+#SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 # 120 / 5 tasks. Demand check: the oracle sizes its own semaphore at 1.5 x 24 / 2 = 18
@@ -57,8 +57,8 @@
 # exhaustiveness 1 so a large surprise is unlikely, but a TIMEOUT costs 30,000 oracle
 # calls and there is no resume. That is the whole of the backfill-vs-safety trade here.
 #SBATCH --time=5:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_p2_hit/%A_%a.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_p2_hit/%A_%a.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_p2_hit/%A_%a.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_p2_hit/%A_%a.err
 
 set -euo pipefail
 

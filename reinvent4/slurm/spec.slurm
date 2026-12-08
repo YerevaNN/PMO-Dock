@@ -11,7 +11,7 @@
 #
 # Start the docking service first; REINVENT4 has no inline docking (no OpenBabel in its env).
 #SBATCH --job-name=reinvent4_spec
-#SBATCH --partition=a100
+#SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=10
@@ -31,8 +31,8 @@
 # 64.5 h x 1.3 = 84 h. CONSIDER SPLITTING: one job per antitarget pair (3 seeds each) is
 # ~13 h pessimistic and backfills far sooner than a single 3.5-day reservation.
 #SBATCH --time=3-12:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_spec/%j.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_spec/%j.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_spec/%j.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_spec/%j.err
 
 set -euo pipefail
 

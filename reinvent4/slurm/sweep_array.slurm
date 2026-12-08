@@ -39,8 +39,9 @@
 # is NOT fixed here.
 #
 # An array still schedules better than one big reservation: 4 medium tasks backfill into
-# what the node has free and queue the rest. Nothing here overrides that -- no --partition
-# override, no priority_a100.
+# what the node has free and queue the rest. Nothing here overrides that -- no
+# --partition override, and never this machine's priority partition (`premium` on
+# yerevann-cluster, `priority_a100` on arubani), which needs the user's say-so first.
 #
 # IMPORTANT -- why each task gets its own OUT_DIR: benchmark/experiment_utils.py's
 # _next_exp_dir() picks exp-N by testing which directories do not exist yet and only
@@ -50,7 +51,7 @@
 # beside its history.csv (reinvent_hit_runner.py:148), so a run is self-describing and
 # nothing depends on the exp-N number meaning anything.
 #SBATCH --job-name=reinvent4_sweep
-#SBATCH --partition=a100
+#SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 # 128 (QOS cpu cap) / 4 tasks. The oracle's default semaphore is 1.5x cores / NUM_CPU_DOCK
@@ -74,8 +75,8 @@
 #         want 48. Measure one spec task before trusting this number.
 #         ~2.2 s/call => 59,400 s = 16.5 h, hence the default below.
 #SBATCH --time=17:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_sweep/%A_%a.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_sweep/%A_%a.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_sweep/%A_%a.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_sweep/%A_%a.err
 
 set -euo pipefail
 

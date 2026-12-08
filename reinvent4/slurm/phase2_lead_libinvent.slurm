@@ -21,7 +21,7 @@
 #
 # BLOCKED UNTIL THE LEAD CONFIGURATION IS FROZEN -- same gate as phase2_lead_m2m.slurm.
 #SBATCH --job-name=reinvent4_p2_lead_libinvent
-#SBATCH --partition=a100
+#SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 # 120 / 5 tasks; concurrency is min(128 / cpus-per-task, 8 cards), so the cap and the card
@@ -53,8 +53,8 @@
 #     sbatch reinvent4/slurm/smoke.slurm --generator libinvent \
 #       --start_mol_idx 0 --sim_thresholds 0.6
 #SBATCH --time=4:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_p2_lead_libinvent/%A_%a.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_p2_lead_libinvent/%A_%a.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_p2_lead_libinvent/%A_%a.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_p2_lead_libinvent/%A_%a.err
 
 set -euo pipefail
 

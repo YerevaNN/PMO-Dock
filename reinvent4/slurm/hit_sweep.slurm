@@ -19,7 +19,7 @@
 # default_exhaustiveness), so parp1 is representative of hit cost, and a sweep that ranked
 # configurations per target would be selecting on noise with 3 seeds.
 #SBATCH --job-name=reinvent4_hit_sweep
-#SBATCH --partition=a100
+#SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 # The oracle runs in this allocation, so CPUs are docking slots, not runner threads.
@@ -41,8 +41,8 @@
 # so the pessimistic bound is what is requested: 10.5 h x 1.3 = 13.7 h -> 16 h. A TIMEOUT
 # loses all 36 runs; an overestimate only costs backfill position.
 #SBATCH --time=16:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_hit_sweep/%j.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_hit_sweep/%j.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_hit_sweep/%j.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_hit_sweep/%j.err
 
 set -euo pipefail
 

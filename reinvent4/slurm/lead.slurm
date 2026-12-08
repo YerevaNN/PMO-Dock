@@ -15,7 +15,7 @@
 #
 # Defaults to Mol2Mol at similarity tier 06 (prior .m2m_high; tier 04 -> .m2m_medium).
 #SBATCH --job-name=reinvent4_lead
-#SBATCH --partition=a100
+#SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=10
@@ -32,8 +32,8 @@
 #   4 workers no speedup:     45 x 483 s       = 6.0 h
 # 6.0 h x 1.3 = 7.8 h.
 #SBATCH --time=8:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_lead/%j.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_lead/%j.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_lead/%j.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_lead/%j.err
 
 set -euo pipefail
 

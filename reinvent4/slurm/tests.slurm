@@ -2,19 +2,20 @@
 # Run the REINVENT4 integration test suite on a compute node.
 #   sbatch reinvent4/slurm/tests.slurm
 #
-# arubani has no CPU-only partition, so this runs on `a100` without --gres.
-# Worth running in an allocation rather than in your shell on `dgx`: with REINVENT4 installed the suite
+# CPU-only: `research_cpu` on yerevann-cluster, `a100` with no --gres on arubani.
+# Worth running in an allocation rather than in a login shell: with REINVENT4 installed
+# the suite
 # also validates the shipped configs against upstream's pydantic schema and checks that
 # every prior the configs name resolves on disk.
 #SBATCH --job-name=reinvent4_tests
-#SBATCH --partition=a100
+#SBATCH --partition=research_cpu
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=8G
 #SBATCH --time=0:30:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_tests/%j.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_tests/%j.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_tests/%j.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_tests/%j.err
 
 set -euo pipefail
 

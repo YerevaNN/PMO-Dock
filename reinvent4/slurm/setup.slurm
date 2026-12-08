@@ -2,20 +2,22 @@
 # One-off: build the reinvent4 env and verify the checkout + priors.
 #   sbatch reinvent4/slurm/setup.slurm
 #
-# Must go through SLURM. On arubani there is no separate login node -- you are logged
-# into `dgx`, the compute node itself, and shells there have no cgroup memory cap. The
-# reason is contention, not OOM: `dgx` is shared with other users' jobs, so a conda
-# solve plus an 8 GB install belongs in an allocation. No GPU needed -- this only installs.
-# arubani has no CPU-only partition; `a100` without --gres is the CPU-only shape.
+# Must go through SLURM, for different reasons per machine. On yerevann-cluster the
+# login node is cgroup-capped at 4 GiB and OOM-kills a conda solve outright. On arubani
+# there is no separate login node -- you are logged into `dgx` itself, which has no cap,
+# so the reason there is contention rather than OOM. Either way a conda solve plus an
+# 8 GB install belongs in an allocation. No GPU needed -- this only installs.
+#
+# CPU-only: `research_cpu` on yerevann-cluster, `a100` with no --gres on arubani.
 #SBATCH --job-name=reinvent4_setup
-#SBATCH --partition=a100
+#SBATCH --partition=research_cpu
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
 #SBATCH --time=2:00:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_setup/%j.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/reinvent4_setup/%j.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_setup/%j.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_setup/%j.err
 
 set -euo pipefail
 
