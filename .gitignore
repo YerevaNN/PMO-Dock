@@ -118,7 +118,9 @@ tests/
 genetic_chemllama/tools/
 genetic_chemllama/fame/
 
-# One-off analysis and figure scripts whose only entry point was a launcher.
-reinvent4/tools/lead_near_misses.py
-reinvent4/tools/render_hit_figures.py
-reinvent4/tools/render_lead_distributions.py
+# Analysis tooling: sweep scoring, hyperparameter selection, ANOVA, the figure and
+# table renderers. Every one of these is driven by a file under reinvent4/slurm/, which
+# is local too, so shipping them would publish scripts with no entry point. The results
+# they produce are published -- in the README leaderboard and BEST_HPARAMS.md -- with
+# the job ids and configurations needed to trace them.
+reinvent4/tools/

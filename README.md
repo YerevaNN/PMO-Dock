@@ -32,11 +32,14 @@ breakdown.
 
 Hit generation reports hit rate. Lead optimization reports the best valid docking score for each starting molecule. Specificity reports the mean top-10 docking margin between TYK2 JH2 and the indicated off-target pocket.
 
-The REINVENT4-RNN column was produced by `reinvent4/tools/paper_tables.py` from jobs
-435534, 436257 and 504915 (sweeps) and 428510, 428512 and 504915 (held-out runs), at the
-protocol budgets — 3000 oracle calls for hit and specificity, 1000 for lead — with 10
-seeds for hit and 3 for lead and specificity. Its intervals are a percentile bootstrap
-over seeds, 10000 resamples. Its three frozen configurations are in `BEST_HPARAMS.md`.
+The REINVENT4-RNN column was produced from jobs 435534, 436257 and 504915 (validation
+sweeps) and 428510, 428512 and 504915 (held-out runs), at the protocol budgets — 3000
+oracle calls for hit and specificity, 1000 for lead — with 10 seeds for hit and 3 for
+lead and specificity. Its intervals are a percentile bootstrap over seeds, 10000
+resamples. Its three frozen configurations are in `BEST_HPARAMS.md`, and the runners
+that produced the runs are in this repository; the scoring and selection scripts that
+turn a run tree into these cells are not, so the column is traceable from the job ids
+and the configurations rather than re-runnable from this tree alone.
 
 Two of its lead cells tie the best reported mean. Both are ties at the starting
 molecule's own score, which every method returns unchanged: on BRAF start 0 and FA7

@@ -6,7 +6,7 @@ are convenience copies; **if a config file disagrees with this table, the table 
 correct**.
 
 Every value was selected on validation tasks only. Test scores take no part in any
-selection — `reinvent4/tools/paper_tables.py` enforces this and refuses a test tree whose
+selection — the table generator enforces this and refuses a test tree whose
 `config.json` is not the configuration the validation grid chose.
 
 ## Frozen values
