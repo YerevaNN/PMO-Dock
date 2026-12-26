@@ -1,0 +1,20 @@
+{
+ "provenance": {
+  "bins": 50,
+  "budget": 1000,
+  "drift_n": 50,
+  "generated_utc": "2026-12-11 06:40:29Z",
+  "histories_read": 459,
+  "lead_excluded_at": 0.999,
+  "roots": [
+   "/mnt/weka/gsimonyan/results/sweeps/lead-reinvent-435534/shard-*",
+   "/mnt/weka/gsimonyan/results/sweeps/lead-reinvent-436257/shard-*",
+   "/mnt/weka/gsimonyan/results/phase2/lead_reinvent-436089"
+  ],
+  "short_runs": 0,
+  "sim_floor": 0.6,
+  "sim_floor_low": 0.4
+ },
+ "jobs": "435534 436257 436089",
+ "render_job": "440947"
+}

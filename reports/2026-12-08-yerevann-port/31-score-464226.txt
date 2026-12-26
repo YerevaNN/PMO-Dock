@@ -1,0 +1,83 @@
+machine: slurm  (profile: reinvent4/slurm/machines/slurm.env)
+paths:   project=/home/gsimonyan/PMO-Dock scratch=/mnt/weka/gsimonyan
+python:  oracle=/mnt/weka/gsimonyan/envs/vina-oracle/bin/python
+         agent=/mnt/weka/gsimonyan/envs/reinvent4/bin/python
+scoring /mnt/weka/gsimonyan/results/phase2/lead_m2m-463967
+
+==============================================================================
+1. THE BENCHMARK METRIC -- H includes the per-target docking floor.
+==============================================================================
+lead PHASE 2 (test)   budget 1000   root /mnt/weka/gsimonyan/results/phase2/lead_m2m-463967
+metric: top-1 docking among H-passers, seed-score fallback
+
+  target  mol | runs short fallback |    score      sd | H-pass/run | inception
+----------------------------------------------------------------------------------------------
+   5ht1b    2 |    3     0        0 |   10.767   0.153 |     113.33 | -
+    braf    0 |    3     0        3 |    9.300   0.000 |       0.00 | -
+    braf    1 |    3     0        2 |    9.800   0.693 |       1.33 | -
+    braf    2 |    3     0        1 |   10.333   0.551 |       4.33 | -
+     fa7    2 |    3     0        3 |    8.500   0.000 |       0.00 | -
+    jak2    0 |    3     0        1 |    8.767   0.929 |       3.00 | -
+    jak2    1 |    3     0        0 |    9.833   0.351 |      37.00 | -
+    jak2    2 |    3     0        0 |   10.000   0.265 |       5.33 | -
+   parp1    2 |    3     0        3 |    8.200   0.000 |       0.00 | -
+
+runs 27   fallback 13/27
+LEADERBOARD lead score = mean over the 9 held-out tasks = 9.500
+  sd across tasks 0.867   pooled over runs 9.500
+
+
+==============================================================================
+2. THE SELECTION RULE -- QED + SA + similarity, docking floor dropped.
+   NOT the benchmark metric. This is the rule the configuration was chosen
+   under; it is here so the test number is comparable with that choice.
+==============================================================================
+27 runs under 1 configurations; budget 1000; exclude_lead=False; similarity_in_filter=True
+
+METRIC: top-1 docking score among molecules satisfying QED [0.60, 1.00],
+        SA [1.00, 4.00] and similarity >= 0.60; if that does not beat the seed
+        molecule's own docking score, the seed's score is reported instead.
+NOT the benchmark metric -- the per-target hit docking floor is deliberately
+absent from the filter. See analyze_lead_grid.py for the benchmark number.
+
+ranked by mean score over all task x seed runs, best first.
+
+ # sigma batch   dist temp bucket | runs full short |   mean +-    sd | centred +-    sd | no-improve | pass/run sim(top1)
+--------------------------------------------------------------------------------------------------------------------------
+ 1   512    32  99999  1.0   1000 |   27   27     0 |  9.770 +- 0.688 |  +0.000 +- 0.260 |    6/27    |    261.4     0.646
+
+`centred` is identically zero here: it subtracts the task mean taken over
+the roots given, and these roots hold ONE configuration, so that mean is
+the arm's own. The centred column is only meaningful across a grid.
+
+`centred` subtracts each task's own grid-wide mean before averaging, so it is
+the arm's offset from the grid in that task's units. `no-improve` counts runs
+whose best QED+SA-valid molecule did not beat the seed they started from.
+`sim(top1)` is the mean ECFP4 similarity of the molecule actually reported;
+it is >= 0.60 by construction here, since similarity is in the filter.
+
+per task, over the 1 configuration(s) above:
+  target  mol | runs full short |    mean      sd | no-improve | pass/run sim(top1)
+-----------------------------------------------------------------------------------
+   5ht1b    2 |    3    3     0 |  10.767   0.153 |    0/3     |    208.0     0.627
+    braf    0 |    3    3     0 |   9.500   0.346 |    2/3     |      2.0     0.608
+    braf    1 |    3    3     0 |  10.133   0.416 |    0/3     |    154.7     0.666
+    braf    2 |    3    3     0 |  10.333   0.551 |    1/3     |     57.3     0.635
+     fa7    2 |    3    3     0 |   8.500   0.000 |    3/3     |     13.3     0.614
+    jak2    0 |    3    3     0 |   9.200   0.200 |    0/3     |    571.3     0.671
+    jak2    1 |    3    3     0 |   9.833   0.351 |    0/3     |    747.3     0.702
+    jak2    2 |    3    3     0 |  10.000   0.265 |    0/3     |     21.0     0.638
+   parp1    2 |    3    3     0 |   9.667   0.153 |    0/3     |    578.0     0.626
+
+mean over the 9 task(s) = 9.770   sd across tasks 0.663   pooled over runs 9.770
+Tasks dock on different scales, so the across-task sd is scale spread,
+not run-to-run noise. The per-task sd columns are the noise.
+
+per-axis marginals on the centred score (mean over every run at that level):
+  sigma                512: +0.000 +- 0.260 (n=27)
+  batch_size           32: +0.000 +- 0.260 (n=27)
+  distance_threshold   99999: +0.000 +- 0.260 (n=27)
+  temperature          1.0: +0.000 +- 0.260 (n=27)
+  bucket_size          1000: +0.000 +- 0.260 (n=27)
+
+exit: benchmark rule 0, selection rule 0

@@ -15,11 +15,15 @@
 # leaderboard column, so running it doubled the cost for nothing. The split now comes
 # from benchmark/splits.py and is enforced below rather than written out by hand.
 #
-# BLOCKED UNTIL THE LEAD CONFIGURATION IS FROZEN. BEST_HPARAMS.md's REINVENT4 lead row is
-# *pending* -- the lead validation sweep has not run (07-validation-to-leaderboard.md).
-# This script refuses to start without PHASE2_LEAD_CONFIG_FROZEN=1, so it cannot quietly
-# mint a leaderboard number at an unchosen configuration. Clear the flag only after the
-# sweep has picked one and BEST_HPARAMS.md records it.
+# UNBLOCKED 2026-12-19: the configuration is frozen. The 48-combination grid completed
+# (jobs 453185 + 461750 + 461916, 864 runs) and was scored by job 463949; BEST_HPARAMS.md
+# now carries the Mol2Mol lead row and footnote. The pick is
+#   sigma=512  batch_size=32  distance_threshold=99999  temperature=1.0  bucket_size=1000
+# held in reinvent4/configs/lead_m2m_frozen.json, which is this script's default CONFIG.
+# PHASE2_LEAD_CONFIG_FROZEN=1 is still required, and p2_assert_frozen_config below now
+# pins real values instead of "-", so a config edit that drifts from BEST_HPARAMS.md
+# fails the job rather than minting a leaderboard number at settings nobody chose.
+# Seventeen of the 48 arms tie with this one at 1 SE -- see BEST_HPARAMS.md note ¶.
 #SBATCH --job-name=reinvent4_p2_lead_m2m
 #SBATCH --partition=research
 #SBATCH --nodes=1
@@ -27,26 +31,29 @@
 # 120 / 5 tasks; same cap arithmetic as phase2_hit.slurm -- concurrency is
 # min(128 / cpus-per-task, 8 cards), so below 16 CPUs per task the GPU count pins the
 # width and the freed cores buy nothing.
-#SBATCH --cpus-per-task=24
+# 32, not 24. Report 27- measured that throughput on this cluster is set by CPUs per
+# worker, not workers per GPU, and that ~3.6 is the knee: 9 workers x 3.6 = 32. At 24 the
+# ratio is 2.7 and the grid's own 9-worker shards, which used 32, are the timing this
+# script's walltime is taken from.
+#SBATCH --cpus-per-task=32
 # 9 concurrent runs x ~1.5G per run (the slope measured across jobs 500290/500310/500294)
 # x 1.3 = 17.6G plus the oracle's 18 docking slots. Mol2Mol had the LOWEST host RSS of the
 # three pilots (1.59 GiB, job 500292) -- its extra footprint is on the GPU, not here.
 #SBATCH --mem=32G
-# THIS is the line the worker count is set by, and the only place in Phase 2 where VRAM is
-# the binding constraint rather than a formality. Mol2Mol's transformer peaked at 1809 MiB
-# (job 500292) against the RNN's 1361. The A100 here is 40 GB, not 80:
-#   18 runs at once: 18 x 1809 MiB x 1.15 = 37.5 GB of 40 -- over the packing gate.
-#    9 runs at once:  9 x 1809 MiB x 1.15 = 18.7 GB of 40 -- safe, so MAX_WORKERS is 9.
-# Nine runs x batch 64 is 576 molecules in flight, still past the ~256-molecule knee in
-# 05-oracle-saturation.md section 1, so halving the workers does not cost throughput.
+# MAX_WORKERS is 9 here for a different reason than the comment this replaced gave. That
+# comment was A100-40GB arithmetic ("18 x 1809 MiB x 1.15 = 37.5 GB of 40 -- over the
+# packing gate"); this cluster's cards are 80 GB H100s and jobs 461819/461820 ran 18
+# Mol2Mol workers on one with no OOM. The real cap here is the SHARD: the widest array
+# task is braf or jak2 at 3 start molecules x 3 seeds = 9 runs, so 9 workers already run
+# everything concurrently and a tenth would idle. See 27-.
 #SBATCH --gres=gpu:1
-# EXTRAPOLATED from job 500292, which is the only Mol2Mol timing that exists: TotalCPU
-# 815.9 s / 300 calls = 2.72 CPU-s per call. 18,000 calls per task is then 48,960 CPU-s;
-# at 24 cores and 55% utilisation, 3,700 s = 1.0 h. Sized instead against hit's heavier
-# 4.32 CPU-s/call in case Mol2Mol analogues dock slower than de-novo molecules: 5,900 s =
-# 1.6 h, x 1.5 = 2.5 h, rounded to 3 h. Two waves of 9 workers are already in that number.
-# Job 500362 is the first Mol2Mol run at the real 1000-call budget; read its wall-clock
-# and replace this paragraph with a measurement.
+# MEASURED, replacing the old extrapolation from job 500292. The frozen configuration is
+# sigma=512 / batch_size=32, and the grid's twelve shards at that setting (461750_24-_35,
+# 9 workers on 32 CPUs) ran 18 runs in 1 h 37 m - 2 h 58 m, i.e. two waves of 9. A Phase 2
+# shard is ONE wave of at most 9 runs, so ~1 h 30 m is the expectation and 3 h holds a
+# 2x margin. The margin is wanted: braf and jak2 have never been run as lead targets, so
+# their docking cost is unmeasured. If a shard times out, read its wall and resubmit with
+# --time rather than cutting the budget.
 #SBATCH --time=3:00:00
 #SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_p2_lead_m2m/%A_%a.out
 #SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_p2_lead_m2m/%A_%a.err
@@ -84,7 +91,7 @@ print(' '.join(str(m) for t, m in sorted(LEAD_TEST_TASKS) if t == '$TARGET'))")}
 SIM_THRESHOLDS="${SIM_THRESHOLDS:-0.6}"
 SEEDS="${SEEDS:-0 1 2}"
 BUDGET="${BUDGET:-1000}"
-CONFIG="${CONFIG:-reinvent4/configs/lead_m2m.json}"
+CONFIG="${CONFIG:-reinvent4/configs/lead_m2m_frozen.json}"
 N_RUNS=$(( $(wc -w <<< "$START_MOLS") * $(wc -w <<< "$SIM_THRESHOLDS") * $(wc -w <<< "$SEEDS") ))
 # 9, not N_RUNS: the VRAM gate above, not the oracle, sets this one.
 MAX_WORKERS="${MAX_WORKERS:-9}"
@@ -98,12 +105,26 @@ p2_setup_env
 # Phase 2 is the mirror image of the sweep guard: there, only validation tasks were
 # allowed; here, only HELD-OUT tasks are.
 p2_assert_test_task lead --target "$TARGET" --seed-mols "$START_MOLS"
-# Replace "- - -" with the frozen lead row from BEST_HPARAMS.md when the sweep has picked
-# one; "-" means "this field is not pinned" and is here only because the row is pending.
-p2_assert_frozen_config "$CONFIG" "${LEAD_SIGMA:--}" "${LEAD_BATCH:--}" "${LEAD_BUCKET:--}"
+# The frozen lead Mol2Mol row from BEST_HPARAMS.md note ¶, pinned 2026-12-19. The helper
+# checks sigma, batch_size and bucket_size; distance_threshold=99999 and temperature=1.0
+# are the other two frozen axes and are asserted just below, since the shared helper does
+# not know about them.
+p2_assert_frozen_config "$CONFIG" "${LEAD_SIGMA:-512}" "${LEAD_BATCH:-32}" "${LEAD_BUCKET:-1000}"
+CFG_ABS="$CONFIG"; [[ "$CFG_ABS" = /* ]] || CFG_ABS="$PROJECT_ROOT/$CFG_ABS"
+"$REINVENT_PY" - "$CFG_ABS" "${LEAD_DIST:-99999}" "${LEAD_TEMP:-1.0}" <<'PY'
+import json, sys
+path, want_dist, want_temp = sys.argv[1:4]
+params = json.load(open(path))["parameters"]
+bad = [f"  {k}: config has {params.get(k)!r}, BEST_HPARAMS.md says {w}"
+       for k, w in (("distance_threshold", want_dist), ("temperature", want_temp))
+       if str(params.get(k)) != str(w)]
+if bad:
+    sys.exit("FAIL: %s drifts from the frozen Mol2Mol lead row.\n%s" % (path, "\n".join(bad)))
+print("config also matches on distance_threshold=%s, temperature=%s" % (want_dist, want_temp))
+PY
 p2_start_oracle 5400
 echo "runner:  $TARGET  mols [$START_MOLS]  sim [$SIM_THRESHOLDS]  seeds [$SEEDS]"
-echo "         budget $BUDGET  runs $N_RUNS  max_workers $MAX_WORKERS (VRAM-gated)"
+echo "         budget $BUDGET  runs $N_RUNS  max_workers $MAX_WORKERS (shard-gated)"
 echo
 
 START=$(date +%s)

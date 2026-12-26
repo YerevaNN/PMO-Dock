@@ -1,0 +1,50 @@
+==================================================================
+### saturn  (saturn_hit_runner)
+
+  PASS  import saturn_hit_runner
+  PASS  get_log_dir, plain run -> <method>/<task>/<date>/exp-0
+  PASS  get_log_dir, sweep -> <date>-hparam/exp-0 (no bare '-hparam' dir)
+  PASS  docking semaphore sized from the cpuset, not the whole node
+  PASS  compute_similarity: self = 1.0, range [0,1]
+  PASS  splits intact and test/validation disjoint
+
+### saturn: all checks passed
+
+==================================================================
+### genetic-genmol  (genmol_hit_runner)
+
+  PASS  import genmol_hit_runner
+  PASS  get_log_dir, plain run -> <method>/<task>/<date>/exp-0
+  PASS  get_log_dir, sweep -> <date>-hparam/exp-0 (no bare '-hparam' dir)
+  PASS  docking semaphore sized from the cpuset, not the whole node
+  PASS  compute_similarity: self = 1.0, range [0,1]
+  PASS  splits intact and test/validation disjoint
+
+### genetic-genmol: all checks passed
+
+==================================================================
+### genetic_gfn  (gen_gfn_hit_runner)
+
+  PASS  import gen_gfn_hit_runner
+  PASS  get_log_dir, plain run -> <method>/<task>/<date>/exp-0
+  PASS  get_log_dir, sweep -> <date>-hparam/exp-0 (no bare '-hparam' dir)
+  PASS  docking semaphore sized from the cpuset, not the whole node
+  PASS  compute_similarity: self = 1.0, range [0,1]
+  PASS  splits intact and test/validation disjoint
+
+### genetic_gfn: all checks passed
+
+==================================================================
+### reinvent4  (reinvent4.reinvent_hit_runner)
+
+  PASS  import reinvent4.reinvent_hit_runner
+  PASS  get_log_dir, plain run -> <method>/<task>/<date>/exp-0
+  PASS  get_log_dir, sweep -> <date>-hparam/exp-0 (no bare '-hparam' dir)
+  PASS  docking semaphore sized from the cpuset, not the whole node
+  PASS  compute_similarity: self = 1.0, range [0,1]
+  PASS  splits intact and test/validation disjoint
+
+### reinvent4: all checks passed
+
+==================================================================
+overall rc=0

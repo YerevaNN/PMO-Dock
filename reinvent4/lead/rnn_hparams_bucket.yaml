@@ -1,0 +1,42 @@
+# The missing half of the lead RNN validation grid: bucket_size = 25.
+#
+# WHY THIS FILE EXISTS, 2026-12-10. lead/rnn_hparams.yaml froze `bucket_size` at 1000 --
+# the value at which the IdenticalMurckoScaffold filter is INERT, because the bucket
+# equals the whole lead budget and can never fill. That dropped the axis hit and spec
+# both sweep as `[25, budget]`, whose lead analogue is `[25, 1000]`.
+#
+# The reason given was cost: adding it would have made a 24-combination, 432,000-call
+# grid. That argument was made BEFORE the screen (job 435270) measured the real price at
+# 0.0782 s/call, which turned a shard into ~27 minutes. At that price the missing half is
+# twelve more shards and about an hour of wall clock, so the cost argument no longer
+# holds and the axis is being measured rather than assumed.
+#
+# A second argument was given and it was WEAKER THAN IT LOOKED: that the Mol2Mol
+# rationale for the axis -- analogues share the seed's Murcko scaffold, so a bucket of 25
+# fills at once -- does not transfer to a de-novo model. True as far as it goes, but HIT
+# IS ALSO DE NOVO and sweeps this axis anyway, so "de novo" cannot be the reason to drop
+# it. The honest reason was the 12-combination budget, and this file spends it.
+#
+# PRIOR EXPECTATION, recorded before the runs: bucket_size = 25 should be NEUTRAL or
+# slightly WORSE for lead. The diversity filter zeroes the reward for molecules repeating
+# a scaffold, which pushes the agent AWAY from whatever scaffold it has found -- including
+# the lead's. On hit and spec that costs nothing the metric rewards; on lead the metric is
+# built around staying near one molecule. If that is right, freezing at 1000 was the
+# favourable setting and this half will confirm it rather than overturn it.
+#
+# Index order is itertools.product over the keys below, i.e. the SAME 12 combinations as
+# lead/rnn_hparams.yaml, at the other bucket_size. Together the two files are the full
+# 3 x 4 x 2 = 24-combination grid.
+#
+#   0: sigma=128 bs=8    4: sigma=256 bs=8    8: sigma=512 bs=8
+#   1: sigma=128 bs=16   5: sigma=256 bs=16   9: sigma=512 bs=16
+#   2: sigma=128 bs=32   6: sigma=256 bs=32  10: sigma=512 bs=32
+#   3: sigma=128 bs=64   7: sigma=256 bs=64  11: sigma=512 bs=64
+learning_strategy:
+  sigma: [128, 256, 512]
+
+parameters:
+  batch_size: [8, 16, 32, 64]
+
+diversity_filter:
+  bucket_size: [25]

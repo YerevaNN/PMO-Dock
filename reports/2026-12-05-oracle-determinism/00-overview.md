@@ -23,6 +23,25 @@ is implemented, tested and **opt-in**. The decision was taken on 2026-12-05: **k
 >
 > To turn reproducibility on deliberately, see `03-decision.md` §4.
 
+> ### Addendum, 2026-12-18 — the 1.5 kcal/mol bound is a `parp1` bound, not a general one
+>
+> `reports/2026-12-08-yerevann-port/27-the-shard-shape-and-what-replicates-exposed.md`
+> re-measured this on `yerevann-cluster` at much larger n: **2,140 repeat dockings of the
+> same molecule** (jobs `461819`, `461820`, `453185`), on the three lead-validation
+> targets rather than on 16 fixed ligands.
+>
+> **`parp1` confirms this report exactly** — mean |Δ| 0.185 against the ~0.15 recorded
+> here, max 1.40 against 1.5 — on 844 molecules instead of 16, on different hardware.
+>
+> **`5ht1b` does not.** 21.7 % of its repeat dockings move by **more than 2 kcal/mol**,
+> p99 29.3, max 37.8. It is bimodal: the same SMILES either places or clashes, depending
+> on the conformer `obabel` happens to produce. `fa7` sits in between (max 3.10).
+>
+> Nothing here is retracted and the 2026-12-05 decision stands. But the "~0.15, up to
+> 1.5 kcal/mol" figure should not be quoted as the oracle's noise in general — it is the
+> noise on an easy, rigid target, and it understates `5ht1b` by more than an order of
+> magnitude.
+
 **Machine:** `arubani` (all four jobs below).
 
 ## Goal

@@ -1,0 +1,112 @@
+machine: slurm  (profile: reinvent4/slurm/machines/slurm.env)
+paths:   project=/home/gsimonyan/PMO-Dock scratch=/mnt/weka/gsimonyan
+python:  oracle=/mnt/weka/gsimonyan/envs/vina-oracle/bin/python
+         agent=/mnt/weka/gsimonyan/envs/reinvent4/bin/python
+
+========================================================================================
+RNN  436089  (512/8/1000)
+========================================================================================
+task             seed |  OLD (hit floor)  fallback |  NEW (no floor)  earned
+5ht1b[2]            0 |            9.800  FALLBACK |           9.800   False
+5ht1b[2]            1 |            9.800  FALLBACK |           9.800   False
+5ht1b[2]            2 |            9.800  FALLBACK |           9.800   False
+braf[0]             0 |            9.300  FALLBACK |           9.300   False
+braf[0]             1 |            9.300  FALLBACK |           9.300   False
+braf[0]             2 |            9.300  FALLBACK |           9.300   False
+braf[1]             0 |            9.400  FALLBACK |           9.400   False
+braf[1]             1 |            9.400  FALLBACK |           9.400   False
+braf[1]             2 |            9.400  FALLBACK |           9.400   False
+braf[2]             0 |            9.800  FALLBACK |           9.800   False
+braf[2]             1 |            9.800  FALLBACK |           9.800   False
+braf[2]             2 |            9.800  FALLBACK |           9.800   False
+fa7[2]              0 |            8.500  FALLBACK |           8.500   False
+fa7[2]              1 |            8.500  FALLBACK |           8.500   False
+fa7[2]              2 |            8.500  FALLBACK |           8.500   False
+jak2[0]             0 |            7.700  FALLBACK |           7.700   False
+jak2[0]             1 |            7.700  FALLBACK |           7.700   False
+jak2[0]             2 |            7.700  FALLBACK |           7.700   False
+jak2[1]             0 |            8.000  FALLBACK |           8.300   False  <-- differs
+jak2[1]             1 |            8.000  FALLBACK |           8.500   False  <-- differs
+jak2[1]             2 |            8.000  FALLBACK |           8.200   False  <-- differs
+jak2[2]             0 |            8.600  FALLBACK |           8.600   False
+jak2[2]             1 |            8.600  FALLBACK |           8.600   False
+jak2[2]             2 |            8.600  FALLBACK |           8.600   False
+parp1[2]            0 |            8.200  FALLBACK |           8.200   False
+parp1[2]            1 |            8.200  FALLBACK |           8.200   False
+parp1[2]            2 |            8.200  FALLBACK |           8.200   False
+----------------------------------------------------------------------------------------
+mean under the OLD rule (what paper_tables emits): 8.8111
+mean under the NEW rule (the current metric)     : 8.8481
+runs where the two rules disagree: 3 of 27
+
+========================================================================================
+RNN  442598  (128/32/1000)
+========================================================================================
+task             seed |  OLD (hit floor)  fallback |  NEW (no floor)  earned
+5ht1b[2]            0 |            9.800  FALLBACK |           9.800   False
+5ht1b[2]            1 |            9.800  FALLBACK |           9.800   False
+5ht1b[2]            2 |            9.800  FALLBACK |           9.800   False
+braf[0]             0 |            9.300  FALLBACK |           9.300   False
+braf[0]             1 |            9.300  FALLBACK |           9.300   False
+braf[0]             2 |            9.300  FALLBACK |           9.300   False
+braf[1]             0 |            9.400  FALLBACK |           9.400   False
+braf[1]             1 |            9.400  FALLBACK |           9.400   False
+braf[1]             2 |            9.400  FALLBACK |           9.400   False
+braf[2]             0 |            9.800  FALLBACK |           9.800   False
+braf[2]             1 |            9.800  FALLBACK |           9.800   False
+braf[2]             2 |            9.800  FALLBACK |           9.800   False
+fa7[2]              0 |            8.500  FALLBACK |           8.500   False
+fa7[2]              1 |            8.500  FALLBACK |           8.500   False
+fa7[2]              2 |            8.500  FALLBACK |           8.500   False
+jak2[0]             0 |            7.700  FALLBACK |           7.800   False  <-- differs
+jak2[0]             1 |            7.700  FALLBACK |           7.700   False
+jak2[0]             2 |            7.700  FALLBACK |           7.700   False
+jak2[1]             0 |            8.000  FALLBACK |           8.000   False
+jak2[1]             1 |            8.000  FALLBACK |           8.500   False  <-- differs
+jak2[1]             2 |            8.000  FALLBACK |           8.000   False
+jak2[2]             0 |            8.600  FALLBACK |           8.600   False
+jak2[2]             1 |            8.600  FALLBACK |           8.600   False
+jak2[2]             2 |            8.600  FALLBACK |           8.600   False
+parp1[2]            0 |            8.200  FALLBACK |           8.200   False
+parp1[2]            1 |            8.200  FALLBACK |           8.200   False
+parp1[2]            2 |            8.200  FALLBACK |           8.200   False
+----------------------------------------------------------------------------------------
+mean under the OLD rule (what paper_tables emits): 8.8111
+mean under the NEW rule (the current metric)     : 8.8333
+runs where the two rules disagree: 2 of 27
+
+========================================================================================
+M2M  463967  (512/32/1000)
+========================================================================================
+task             seed |  OLD (hit floor)  fallback |  NEW (no floor)  earned
+5ht1b[2]            0 |           10.800       yes |          10.800    True
+5ht1b[2]            1 |           10.900       yes |          10.900    True
+5ht1b[2]            2 |           10.600       yes |          10.600    True
+braf[0]             0 |            9.300  FALLBACK |           9.300   False
+braf[0]             1 |            9.300  FALLBACK |           9.300   False
+braf[0]             2 |            9.300  FALLBACK |           9.900    True  <-- differs
+braf[1]             0 |            9.400  FALLBACK |           9.800    True  <-- differs
+braf[1]             1 |            9.400  FALLBACK |          10.000    True  <-- differs
+braf[1]             2 |           10.600       yes |          10.600    True
+braf[2]             0 |            9.800  FALLBACK |           9.800   False
+braf[2]             1 |           10.900       yes |          10.900    True
+braf[2]             2 |           10.300       yes |          10.300    True
+fa7[2]              0 |            8.500  FALLBACK |           8.500   False
+fa7[2]              1 |            8.500  FALLBACK |           8.500   False
+fa7[2]              2 |            8.500  FALLBACK |           8.500   False
+jak2[0]             0 |            9.200       yes |           9.200    True
+jak2[0]             1 |            9.400       yes |           9.400    True
+jak2[0]             2 |            7.700  FALLBACK |           9.000    True  <-- differs
+jak2[1]             0 |           10.200       yes |          10.200    True
+jak2[1]             1 |            9.500       yes |           9.500    True
+jak2[1]             2 |            9.800       yes |           9.800    True
+jak2[2]             0 |            9.900       yes |           9.900    True
+jak2[2]             1 |           10.300       yes |          10.300    True
+jak2[2]             2 |            9.800       yes |           9.800    True
+parp1[2]            0 |            8.200  FALLBACK |           9.800    True  <-- differs
+parp1[2]            1 |            8.200  FALLBACK |           9.700    True  <-- differs
+parp1[2]            2 |            8.200  FALLBACK |           9.500    True  <-- differs
+----------------------------------------------------------------------------------------
+mean under the OLD rule (what paper_tables emits): 9.5000
+mean under the NEW rule (the current metric)     : 9.7704
+runs where the two rules disagree: 7 of 27

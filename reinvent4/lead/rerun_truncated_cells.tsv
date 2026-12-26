@@ -1,0 +1,46 @@
+# The 33 lead-validation cells that max_steps truncated and that are cheap enough
+# to redo. Measured in jobs 475075 / 475080 / 479196; see
+# reports/2026-12-08-yerevann-port/34-cost-of-redoing-truncated-cells.md.
+#
+# grid_idx indexes expand_hparams(lead_m2m.json, lead/hparams.yaml) -- the order
+# --search_range takes. It is NOT the exp-N in the old run's path: that is a
+# per-date counter (benchmark/experiment_utils.py:16), so the arm is recovered from
+# each run's config.json instead. `arm` spells the key out for a human reader.
+#
+# need_steps is the power-law extrapolation of where each run's own discovery curve
+# reaches 1000 unique molecules. Sorted descending so a strided shard assignment
+# spreads the long runs evenly.
+grid_idx	target	start_mol	seed	arm	calls_done	done_steps	need_steps
+30	5ht1b	0	2	512/32/99999/0.8/25	768	5065	23786
+26	5ht1b	0	2	512/32/100/1.0/25	793	6369	22347
+28	5ht1b	0	2	512/32/100/1.2/25	774	6284	16439
+30	5ht1b	0	0	512/32/99999/0.8/25	819	6332	13271
+13	parp1	1	0	128/64/100/0.8/1000	718	3199	11642
+24	5ht1b	0	2	512/32/100/0.8/25	941	6220	9101
+24	5ht1b	0	0	512/32/100/0.8/25	931	5322	8432
+12	parp1	1	1	128/64/100/0.8/25	777	3172	7422
+18	parp1	1	1	128/64/99999/0.8/25	809	3187	6666
+12	parp1	1	0	128/64/100/0.8/25	803	1937	6180
+13	parp1	1	1	128/64/100/0.8/1000	818	3135	5916
+13	5ht1b	0	0	128/64/100/0.8/1000	868	3115	5239
+14	parp1	1	0	128/64/100/1.0/25	860	3198	5037
+18	parp1	1	0	128/64/99999/0.8/25	873	3199	4914
+18	parp1	1	2	128/64/99999/0.8/25	885	3176	4909
+29	5ht1b	0	2	512/32/100/1.2/1000	956	6398	4747
+20	parp1	1	0	128/64/99999/1.0/25	908	3158	4132
+13	5ht1b	1	0	128/64/100/0.8/1000	871	3153	4086
+19	5ht1b	1	0	128/64/99999/0.8/1000	881	3194	4050
+21	parp1	1	1	128/64/99999/1.0/1000	938	3197	3952
+12	parp1	1	2	128/64/100/0.8/25	920	3195	3939
+19	parp1	1	1	128/64/99999/0.8/1000	901	3196	3856
+13	parp1	1	2	128/64/100/0.8/1000	948	3196	3812
+18	5ht1b	0	2	128/64/99999/0.8/25	937	2753	3700
+12	5ht1b	1	0	128/64/100/0.8/25	919	3150	3622
+18	5ht1b	1	0	128/64/99999/0.8/25	953	3193	3530
+15	parp1	1	0	128/64/100/1.0/1000	937	3184	3460
+19	parp1	1	2	128/64/99999/0.8/1000	960	3197	3398
+18	5ht1b	1	1	128/64/99999/0.8/25	969	3195	3324
+21	parp1	1	0	128/64/99999/1.0/1000	967	3198	3072
+12	5ht1b	1	2	128/64/100/0.8/25	980	3163	2950
+14	5ht1b	0	2	128/64/100/1.0/25	993	3098	2720
+17	5ht1b	0	1	128/64/100/1.2/1000	950	3086	820

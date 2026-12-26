@@ -1,0 +1,38 @@
+{
+  "_provenance": {
+    "source": "arXiv:2610.19011, the PMO-Dock paper. Figures 2, 3 and 4.",
+    "how": "Transcribed BY EYE on 2026-12-14 from screenshots of pages 5 and 7 supplied by the user, cropped and upscaled 4x so every cell is legible (job 446669). The figures are rendered heatmap images, not LaTeX tables, so no machine-readable copy of these numbers exists in the paper.",
+    "verified": "Each method's three category averages were recomputed from that method's per-task cells and agreed with the printed average to the last digit shown, for all 4 methods x 3 figures x 3 categories = 36 averages. That is a checksum on the transcription, not on the paper.",
+    "not_transcribed": "The paper prints a bracketed interval under every cell. Those are omitted here: they are the smallest text in the figure and a misread one would be worse than an absent one.",
+    "units": "Hit is a fraction of the oracle-call budget. Lead and spec are kcal/mol.",
+    "caution": "These are OTHER PEOPLE'S numbers, produced on their hardware with their docking setup. reports/2026-12-05-oracle-determinism/ records that this project's own oracle does not reproduce at a fixed seed, and reports/MACHINES.md records that docking scores are not comparable across Open Babel versions. Rank order is the safe reading; a gap of a few hundredths is not."
+  },
+  "columns": {
+    "figure2": ["Hit 5ht1b", "Hit fa7", "Hit parp1", "Lead 5ht1b seed0", "Lead 5ht1b seed1", "Lead fa7 seed0", "Lead fa7 seed1", "Lead parp1 seed0", "Lead parp1 seed1", "Spec 6nzp 5ut5", "Spec 6nzp 7uyt", "Hit Avg", "Lead Avg", "Spec Avg"],
+    "figure3": ["Hit braf", "Hit jak2", "Lead 5ht1b seed2", "Lead braf seed0", "Lead braf seed1", "Lead braf seed2", "Lead fa7 seed2", "Lead jak2 seed0", "Lead jak2 seed1", "Lead jak2 seed2", "Lead parp1 seed2", "Spec 6nzp 4l00", "Spec 6nzp 5khw", "Spec 6nzp 7uyw", "Hit Avg", "Lead Avg", "Spec Avg"],
+    "figure4": ["Hit 5ht1b", "Hit fa7", "Hit parp1", "Lead 5ht1b seed0", "Lead 5ht1b seed1", "Lead fa7 seed0", "Lead fa7 seed1", "Lead parp1 seed0", "Lead parp1 seed1", "Spec 6nzp 5ut5", "Spec 6nzp 7uyt", "Hit Avg", "Lead Avg", "Spec Avg"]
+  },
+  "captions": {
+    "figure2": "Validation performance under category-specific hyperparameter selection. For each task, hyperparameters are chosen to maximize average performance on the other validation tasks in the same category.",
+    "figure3": "Test task leaderboard. Rows: methods, columns: test tasks by category. Hyperparameters selected per Section 3.3.",
+    "figure4": "Validation performance under per-task best hyperparameters (one row per method). For each task column, the reported value uses the hyperparameter setting that maximizes the validation metric on that task, corresponding to an unrestricted oracle-call scenario for model selection on the validation split."
+  },
+  "figure2": {
+    "GenMol": {"Hit 5ht1b": 0.26, "Hit fa7": 0.10, "Hit parp1": 0.08, "Lead 5ht1b seed0": 12.10, "Lead 5ht1b seed1": 9.17, "Lead fa7 seed0": 7.47, "Lead fa7 seed1": 7.53, "Lead parp1 seed0": 11.57, "Lead parp1 seed1": 11.03, "Spec 6nzp 5ut5": 2.59, "Spec 6nzp 7uyt": 2.13, "Hit Avg": 0.15, "Lead Avg": 9.81, "Spec Avg": 2.36},
+    "Genetic GFN": {"Hit 5ht1b": 0.39, "Hit fa7": 0.02, "Hit parp1": 0.11, "Lead 5ht1b seed0": 4.50, "Lead 5ht1b seed1": 11.50, "Lead fa7 seed0": 7.97, "Lead fa7 seed1": 6.77, "Lead parp1 seed0": 11.33, "Lead parp1 seed1": 10.77, "Spec 6nzp 5ut5": 2.34, "Spec 6nzp 7uyt": 1.82, "Hit Avg": 0.17, "Lead Avg": 8.81, "Spec Avg": 2.08},
+    "Saturn": {"Hit 5ht1b": 0.90, "Hit fa7": 0.29, "Hit parp1": 0.72, "Lead 5ht1b seed0": 4.50, "Lead 5ht1b seed1": 11.10, "Lead fa7 seed0": 8.50, "Lead fa7 seed1": 6.70, "Lead parp1 seed0": 12.27, "Lead parp1 seed1": 10.10, "Spec 6nzp 5ut5": 5.82, "Spec 6nzp 7uyt": 2.41, "Hit Avg": 0.63, "Lead Avg": 8.86, "Spec Avg": 4.11},
+    "ChemLlama": {"Hit 5ht1b": 0.44, "Hit fa7": 0.34, "Hit parp1": 0.47, "Lead 5ht1b seed0": 12.83, "Lead 5ht1b seed1": 11.60, "Lead fa7 seed0": 8.77, "Lead fa7 seed1": 7.33, "Lead parp1 seed0": 9.37, "Lead parp1 seed1": 12.27, "Spec 6nzp 5ut5": 4.92, "Spec 6nzp 7uyt": 3.75, "Hit Avg": 0.42, "Lead Avg": 10.36, "Spec Avg": 4.33}
+  },
+  "figure3": {
+    "GenMol": {"Hit braf": 0.20, "Hit jak2": 0.29, "Lead 5ht1b seed2": 12.67, "Lead braf seed0": 10.73, "Lead braf seed1": 11.30, "Lead braf seed2": 11.43, "Lead fa7 seed2": 8.57, "Lead jak2 seed0": 11.20, "Lead jak2 seed1": 10.93, "Lead jak2 seed2": 10.77, "Lead parp1 seed2": 11.10, "Spec 6nzp 4l00": 3.19, "Spec 6nzp 5khw": 2.60, "Spec 6nzp 7uyw": 2.26, "Hit Avg": 0.24, "Lead Avg": 10.97, "Spec Avg": 2.68},
+    "Genetic GFN": {"Hit braf": 0.01, "Hit jak2": 0.02, "Lead 5ht1b seed2": 10.30, "Lead braf seed0": 9.53, "Lead braf seed1": 10.03, "Lead braf seed2": 9.80, "Lead fa7 seed2": 8.50, "Lead jak2 seed0": 9.80, "Lead jak2 seed1": 9.47, "Lead jak2 seed2": 8.63, "Lead parp1 seed2": 11.43, "Spec 6nzp 4l00": 2.39, "Spec 6nzp 5khw": 1.91, "Spec 6nzp 7uyw": 2.01, "Hit Avg": 0.01, "Lead Avg": 9.72, "Spec Avg": 2.10},
+    "Saturn": {"Hit braf": 0.36, "Hit jak2": 0.58, "Lead 5ht1b seed2": 12.13, "Lead braf seed0": 9.07, "Lead braf seed1": 10.13, "Lead braf seed2": 10.40, "Lead fa7 seed2": 8.50, "Lead jak2 seed0": 9.53, "Lead jak2 seed1": 9.63, "Lead jak2 seed2": 10.37, "Lead parp1 seed2": 11.50, "Spec 6nzp 4l00": 3.73, "Spec 6nzp 5khw": 2.52, "Spec 6nzp 7uyw": 1.42, "Hit Avg": 0.47, "Lead Avg": 10.14, "Spec Avg": 2.56},
+    "ChemLlama": {"Hit braf": 0.36, "Hit jak2": 0.44, "Lead 5ht1b seed2": 12.37, "Lead braf seed0": 10.43, "Lead braf seed1": 11.97, "Lead braf seed2": 11.27, "Lead fa7 seed2": 8.57, "Lead jak2 seed0": 11.07, "Lead jak2 seed1": 10.77, "Lead jak2 seed2": 11.03, "Lead parp1 seed2": 12.43, "Spec 6nzp 4l00": 4.94, "Spec 6nzp 5khw": 4.45, "Spec 6nzp 7uyw": 3.74, "Hit Avg": 0.40, "Lead Avg": 11.10, "Spec Avg": 4.38}
+  },
+  "figure4": {
+    "GenMol": {"Hit 5ht1b": 0.29, "Hit fa7": 0.14, "Hit parp1": 0.14, "Lead 5ht1b seed0": 12.63, "Lead 5ht1b seed1": 12.97, "Lead fa7 seed0": 8.43, "Lead fa7 seed1": 8.20, "Lead parp1 seed0": 12.07, "Lead parp1 seed1": 11.57, "Spec 6nzp 5ut5": 4.00, "Spec 6nzp 7uyt": 2.80, "Hit Avg": 0.19, "Lead Avg": 10.98, "Spec Avg": 3.40},
+    "Genetic GFN": {"Hit 5ht1b": 0.41, "Hit fa7": 0.02, "Hit parp1": 0.17, "Lead 5ht1b seed0": 7.27, "Lead 5ht1b seed1": 12.60, "Lead fa7 seed0": 8.23, "Lead fa7 seed1": 7.43, "Lead parp1 seed0": 11.80, "Lead parp1 seed1": 11.37, "Spec 6nzp 5ut5": 2.80, "Spec 6nzp 7uyt": 2.19, "Hit Avg": 0.20, "Lead Avg": 9.78, "Spec Avg": 2.50},
+    "Saturn": {"Hit 5ht1b": 0.90, "Hit fa7": 0.34, "Hit parp1": 0.72, "Lead 5ht1b seed0": 4.50, "Lead 5ht1b seed1": 11.10, "Lead fa7 seed0": 8.50, "Lead fa7 seed1": 6.70, "Lead parp1 seed0": 12.30, "Lead parp1 seed1": 10.33, "Spec 6nzp 5ut5": 5.82, "Spec 6nzp 7uyt": 2.41, "Hit Avg": 0.65, "Lead Avg": 8.91, "Spec Avg": 4.11},
+    "ChemLlama": {"Hit 5ht1b": 0.54, "Hit fa7": 0.40, "Hit parp1": 0.52, "Lead 5ht1b seed0": 13.30, "Lead 5ht1b seed1": 11.60, "Lead fa7 seed0": 9.13, "Lead fa7 seed1": 7.77, "Lead parp1 seed0": 11.23, "Lead parp1 seed1": 13.30, "Spec 6nzp 5ut5": 7.69, "Spec 6nzp 7uyt": 4.29, "Hit Avg": 0.48, "Lead Avg": 11.06, "Spec Avg": 5.99}
+  }
+}

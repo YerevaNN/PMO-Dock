@@ -61,6 +61,7 @@ th{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--fa
 td.n,th.n{text-align:right;font-family:var(--mono);font-size:12px;white-space:nowrap}
 tbody tr:last-child td{border-bottom:none}
 tr.sum td{border-top:1px solid var(--line);font-weight:600}
+tr.hl td{background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .scroll{overflow-x:auto}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:18px 20px;margin:20px 0}
 .callout{border-left:3px solid var(--line);padding:4px 0 4px 16px;margin:18px 0;
@@ -82,9 +83,9 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line)}
 
 <header class="doc">
   <h1>Hyperparameter selection for REINVENT4 on PMO-Dock:<br>a hit-task grid and a lead-mechanism screen</h1>
-  <p class="byline">Phase 1 validation study · machine <b>yerevann-cluster</b> · branch <code>reinvent4</code> at <code>0f258fe</code></p>
+  <p class="byline">Phase 1 validation study · machine <b>yerevann-cluster</b> · branch <code>reinvent4</code> at <code>e655f4d</code> plus uncommitted working-tree changes</p>
   <div class="docmeta">
-    <span>2026-12-08</span><span>status: partial — hit 4 of 12 grid points; lead screen re-running</span>
+    <span>2026-12-09</span><span>status: hit grid complete — 12 of 12 points, 360 runs; lead screen unresolved</span>
     <span>budget B=3000 (hit), B=1000 (lead)</span><span>Open Babel 3.1.0</span>
     <span>generators: Reinvent RNN (hit) · Mol2Mol transformer (lead)</span>
   </div>
@@ -96,21 +97,30 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line)}
   proposed mechanisms, a similarity warm-up and a docking gate, improve the <b>Mol2Mol
   transformer</b> on lead tasks? These are two different models and the questions are
   independent.</p>
-  <p><b>Result.</b> With <code>sigma</code> held at 128, neither <code>batch_size</code>
-  (F<sub>1,87</sub>&nbsp;=&nbsp;2.08, p&nbsp;=&nbsp;0.15) nor the diversity filter's
-  <code>bucket_size</code> (F<sub>1,87</sub>&nbsp;=&nbsp;0.01, p&nbsp;=&nbsp;0.93) measurably
-  affects the hit rate across 120 runs in 30 target×seed blocks. The data bound any
-  <code>batch_size</code> effect to between −0.8% and +5.1% relative, and any
-  <code>bucket_size</code> effect to between −2.9% and +2.8%. Block effects account for
-  <b>99.6%</b> of total variance; the three treatment terms together account for 0.01%.</p>
+  <p><b>Result.</b> <b>No axis of the grid moves the hit rate.</b> Across the complete
+  360-run design — 12 combinations × 3 targets × 10 seeds, 30 target×seed blocks —
+  <code>sigma</code> (F<sub>2,319</sub>&nbsp;=&nbsp;0.48, p&nbsp;=&nbsp;0.62),
+  <code>batch_size</code> (F<sub>1,319</sub>&nbsp;=&nbsp;3.49, p&nbsp;=&nbsp;0.063) and
+  <code>bucket_size</code> (F<sub>1,319</sub>&nbsp;=&nbsp;0.93, p&nbsp;=&nbsp;0.34) all fail
+  to clear 0.05, as does every interaction. The data bound each effect within roughly
+  ±4%. Block effects account for <b>99.2%</b> of total variance; the seven treatment terms
+  together account for 0.016%.</p>
+  <p><b>The one axis that looked real did not replicate.</b> An earlier 3-seed sweep found
+  <code>batch_size</code> significant at p&nbsp;=&nbsp;0.032, worth 1.041× <i>for the smaller
+  batch</i>, and that is why <code>batch_size</code>&nbsp;=&nbsp;32 was frozen. At ten seeds the
+  effect <b>reversed sign</b> (1.019× for 64) while losing significance. The direction had been
+  predicted in advance, which was the safeguard against selecting on noise; the prediction is
+  what failed.</p>
   <p><b>The lead screen returned no usable comparison.</b> Its warm-up arm — the mechanism the
   screen exists to test — failed to launch on a config-construction defect, and the surviving
   arms are near-degenerate: a mean of 2.2–3.2 molecules per 1000 satisfy the task's constraint
   set, and 39–56% of runs report the starting molecule's own docking score through the paper's
   fallback rule.</p>
-  <p><b>Implication.</b> On the evidence so far, REINVENT4's hit-task performance on PMO-Dock is
-  governed by the target and the random seed, not by these two knobs. <code>sigma</code> — the
-  axis carrying the only real prior — remains untested; its runs are still queued.</p>
+  <p><b>Implication.</b> REINVENT4's hit-task performance on PMO-Dock is governed by the target
+  and the random seed, not by any of these three knobs. The frozen configuration
+  (<code>sigma</code>&nbsp;=&nbsp;128, <code>batch_size</code>&nbsp;=&nbsp;32,
+  <code>bucket_size</code>&nbsp;=&nbsp;3000) is retained, but it is now recorded as frozen on
+  <i>absence</i> of evidence on all three axes rather than on a measured optimum.</p>
 </div>
 
 <!-- ══════════════════ 1 ══════════════════ -->
@@ -252,44 +262,62 @@ distinct molecules, and a 6.00% hit rate from an unmodified metric path.</p>
 <table>
 <thead><tr><th>Experiment</th><th class="n">Job</th><th>Shape</th><th class="n">Finished</th><th>Admitted to analysis</th></tr></thead>
 <tbody>
-<tr><td>Hit grid, parp1</td><td class="n">426193</td><td class="m">--array=0-11%2</td><td class="n">4 / 12</td><td>shards 0–3 (<span class="m">sigma=128</span>)</td></tr>
-<tr><td>Hit grid, fa7</td><td class="n">426194</td><td class="m">--array=0-11%2</td><td class="n">4 / 12</td><td>shards 0–3</td></tr>
-<tr><td>Hit grid, 5ht1b</td><td class="n">426195</td><td class="m">--array=0-11%2</td><td class="n">4 / 12</td><td>shards 0–3</td></tr>
+<tr><td>Hit grid, parp1</td><td class="n">426193</td><td class="m">--array=0-11%2</td><td class="n"><b>12 / 12</b></td><td>all 12 shards, seeds 0–9</td></tr>
+<tr><td>Hit grid, fa7</td><td class="n">426194</td><td class="m">--array=0-11%2</td><td class="n"><b>12 / 12</b></td><td>all 12 shards, seeds 0–9</td></tr>
+<tr><td>Hit grid, 5ht1b</td><td class="n">426195</td><td class="m">--array=0-11%2</td><td class="n"><b>12 / 12</b></td><td>all 12 shards, seeds 0–9</td></tr>
 <tr><td>Lead generator sweep</td><td class="n">426164</td><td class="m">--array=1,11%2</td><td class="n">0 / 2</td><td>none — still running</td></tr>
 <tr><td>Lead mechanism screen</td><td class="n">426165</td><td class="m">--array=0-7%4</td><td class="n">8 / 8</td><td>arms 0–3; arms 4–7 failed</td></tr>
-<tr><td>Hit analysis</td><td class="n">426368</td><td class="m">research_cpu</td><td class="n">—</td><td>produced §4</td></tr>
+<tr><td>Hit analysis <span class="fn">superseded</span></td><td class="n">426368</td><td class="m">research_cpu</td><td class="n">—</td><td>ran mid-sweep; saw 12 of 36 shards</td></tr>
+<tr><td><b>Hit analysis</b></td><td class="n">428498</td><td class="m">research_cpu</td><td class="n">—</td><td>produced §4 — all 360 runs</td></tr>
+<tr><td>Hit figure data</td><td class="n">428505</td><td class="m">research_cpu</td><td class="n">—</td><td>produced Figures 1–3 and <code>provenance.json</code></td></tr>
 <tr><td>Lead analysis</td><td class="n">426372</td><td class="m">research_cpu</td><td class="n">—</td><td>produced §5</td></tr>
 </tbody>
 </table>
 </div>
 
+<div class="callout ok">
+  <b>The hit grid is now complete.</b> All 36 shards finished; §4 covers the full 12×3×10
+  design, 360 runs, every one having spent exactly 3000 oracle calls. <code>sigma</code> — the
+  axis carrying the only real prior, and the one an earlier version of this report could not
+  speak to — is measured and null.
+</div>
+
 <div class="callout warn">
-  <b>Coverage is the main limitation of this report.</b> The 12-point grid is traversed in order, so
-  the four finished shards are exactly the four <code>sigma = 128</code> combinations. Shards 4–5
-  (<code>sigma = 256</code>) are running and 6–11 are queued. Every result in §4 is therefore
-  <i>conditional on sigma = 128</i>, and the axis with the strongest prior has not been measured.
+  <b>An earlier version of this report was stale, and nothing in the page said so.</b> Job
+  <code>426368</code> started at 12:56:28 on 2026-12-08; the last sweep shard finished at
+  17:29:07. The analysis was correct about what it read — <code>analyze_hit_sweep.slurm</code>
+  excludes shards whose <code>history.csv</code> is short, precisely so a partial run cannot be
+  averaged in as a low hit rate — but it read a third of the data, and the figures carried no
+  record of which jobs they came from. Figures 1–3 are now generated by
+  <code>reinvent4/tools/render_hit_figures.py</code>, which writes a <code>provenance.json</code>
+  naming the roots, shards, seeds and run count beside them (job <code>428505</code>). That
+  script refuses outright if any (combination, seed) cell is missing, so the failure mode is now
+  a dead job rather than a quiet figure.
 </div>
 
 <!-- ══════════════════ 4 ══════════════════ -->
 <h2>4 · Results — hit grid</h2>
 
-<p>Each run spent exactly 3000 oracle calls; this was verified for all 120 runs, with partial runs
-from still-executing shards excluded by row count before scoring.</p>
+<p>Each run spent exactly 3000 oracle calls; this was verified for all <b>360</b> runs. The grid
+is fully crossed and balanced: every one of the 12 combinations was run on all 3 validation targets
+at all 10 seeds, with no cell missing.</p>
 
 <figure>
   <div id="dots"></div>
   <div class="legend">
-    <span><i style="background:var(--s1)"></i>batch 32 · bucket 25</span>
-    <span><i style="background:var(--s2)"></i>batch 32 · bucket 3000</span>
-    <span><i style="background:var(--s3)"></i>batch 64 · bucket 25</span>
-    <span><i style="background:var(--s4)"></i>batch 64 · bucket 3000</span>
+    <span><i style="background:var(--s1)"></i>sigma 128</span>
+    <span><i style="background:var(--s2)"></i>sigma 256</span>
+    <span><i style="background:var(--s3)"></i>sigma 512</span>
   </div>
-  <figcaption><b>Figure 1.</b> Every one of the 120 runs, as its own point: hit rate by target and
-  arm, with the arm mean as a bar. The vertical axis is logarithmic, the scale on which the model is
-  fitted. The targets separate by an order of magnitude and the ten seeds within one arm spread
-  further than the arms do from each other — on 5ht1b from 17.07% to 31.60% inside a single arm.
-  Points are plotted in sorted order within each arm; they are not paired across arms in this view,
-  though the analysis pairs them by seed.</figcaption>
+  <figcaption><b>Figure 1.</b> Every one of the <b>360</b> runs, as its own point: hit rate by
+  target and by all 12 grid combinations, with each combination's mean as a bar. Colour is
+  <code>sigma</code>; within each colour the four bars are the <code>batch_size</code> ×
+  <code>bucket_size</code> corners, in the order given by the table below. The vertical axis is
+  logarithmic, the scale on which the model is fitted. The targets separate by an order of
+  magnitude, and the ten seeds inside a single combination spread further than the twelve
+  combinations do from each other — on 5ht1b from 16.00% to 31.60%. Hover any point for its
+  combination and value. Points are not paired across combinations in this view, though the
+  analysis pairs them by seed.</figcaption>
 </figure>
 
 <h3>4.1 Hit rate by arm</h3>
@@ -301,60 +329,112 @@ from still-executing shards excluded by row count before scoring.</p>
 </tr></thead>
 <tbody>
 <tr><td class="n">128</td><td class="n">32</td><td class="n">25</td><td class="n">6.46 ± 0.74</td><td class="n">1.95 ± 0.26</td><td class="n">24.30 ± 4.33</td><td class="n">30</td></tr>
-<tr><td class="n">128</td><td class="n">32</td><td class="n">3000</td><td class="n">6.35 ± 0.27</td><td class="n">1.92 ± 0.15</td><td class="n">24.62 ± 3.43</td><td class="n">30</td></tr>
+<tr class="hl"><td class="n">128 <span class="fn">frozen</span></td><td class="n">32</td><td class="n">3000</td><td class="n">6.35 ± 0.27</td><td class="n">1.92 ± 0.15</td><td class="n">24.62 ± 3.43</td><td class="n">30</td></tr>
 <tr><td class="n">128</td><td class="n">64</td><td class="n">25</td><td class="n">6.19 ± 0.31</td><td class="n">2.14 ± 0.23</td><td class="n">24.37 ± 4.43</td><td class="n">30</td></tr>
 <tr><td class="n">128</td><td class="n">64</td><td class="n">3000</td><td class="n">6.40 ± 0.66</td><td class="n">2.11 ± 0.20</td><td class="n">23.76 ± 3.94</td><td class="n">30</td></tr>
-<tr class="sum"><td colspan="3">best − worst spread</td><td class="n">0.26</td><td class="n">0.22</td><td class="n">0.86</td><td class="n"></td></tr>
-<tr class="sum"><td colspan="3">mean within-arm seed sd</td><td class="n">0.50</td><td class="n">0.21</td><td class="n">4.03</td><td class="n"></td></tr>
+<tr><td class="n">256</td><td class="n">32</td><td class="n">25</td><td class="n">6.24 ± 0.65</td><td class="n">1.89 ± 0.41</td><td class="n">24.27 ± 3.66</td><td class="n">30</td></tr>
+<tr><td class="n">256</td><td class="n">32</td><td class="n">3000</td><td class="n">6.58 ± 0.54</td><td class="n">1.98 ± 0.31</td><td class="n">23.97 ± 4.31</td><td class="n">30</td></tr>
+<tr><td class="n">256</td><td class="n">64</td><td class="n">25</td><td class="n">6.33 ± 0.50</td><td class="n">2.02 ± 0.31</td><td class="n">23.71 ± 4.35</td><td class="n">30</td></tr>
+<tr><td class="n">256</td><td class="n">64</td><td class="n">3000</td><td class="n">6.50 ± 0.65</td><td class="n">2.05 ± 0.21</td><td class="n">24.03 ± 3.88</td><td class="n">30</td></tr>
+<tr><td class="n">512</td><td class="n">32</td><td class="n">25</td><td class="n">6.34 ± 0.62</td><td class="n">1.89 ± 0.26</td><td class="n">24.33 ± 4.18</td><td class="n">30</td></tr>
+<tr><td class="n">512</td><td class="n">32</td><td class="n">3000</td><td class="n">6.77 ± 0.79</td><td class="n">1.84 ± 0.36</td><td class="n">24.10 ± 4.02</td><td class="n">30</td></tr>
+<tr><td class="n">512</td><td class="n">64</td><td class="n">25</td><td class="n">6.21 ± 0.39</td><td class="n">2.07 ± 0.27</td><td class="n">24.14 ± 4.20</td><td class="n">30</td></tr>
+<tr><td class="n">512</td><td class="n">64</td><td class="n">3000</td><td class="n">6.41 ± 0.42</td><td class="n">2.02 ± 0.24</td><td class="n">24.15 ± 3.75</td><td class="n">30</td></tr>
+<tr class="sum"><td colspan="3">best − worst spread</td><td class="n">0.58</td><td class="n">0.30</td><td class="n">0.90</td><td class="n"></td></tr>
+<tr class="sum"><td colspan="3">mean within-arm seed sd</td><td class="n">0.55</td><td class="n">0.27</td><td class="n">4.04</td><td class="n"></td></tr>
 </tbody>
 </table>
 </div>
-<p class="fn">Hit rate %, mean ± sd over 10 seeds, budget 3000. On all three targets the
-best-minus-worst spread is smaller than twice the within-arm noise.</p>
+<p class="fn">Hit rate %, mean ± sd over 10 seeds, budget 3000, 30 runs per row. On all three
+targets the best-minus-worst spread across all twelve combinations is smaller than twice the
+within-arm seed noise — on 5ht1b it is a fifth of it. The three targets' best combinations are
+<code>512/32/3000</code>, <code>128/64/25</code> and <code>128/32/3000</code> respectively: three
+different winners sharing no axis setting, which is what a flat grid looks like.</p>
 
 <h3>4.2 Analysis of variance</h3>
 <div class="scroll">
 <table>
 <thead><tr><th>Source</th><th class="n">df</th><th class="n">SS</th><th class="n">MS</th><th class="n">F</th><th class="n">p</th></tr></thead>
 <tbody>
-<tr><td>block (target × seed)</td><td class="n">29</td><td class="n">124.0156</td><td class="n">4.2764</td><td class="n">—</td><td class="n">—</td></tr>
-<tr><td><code>batch_size</code></td><td class="n">1</td><td class="n">0.0130</td><td class="n">0.0130</td><td class="n">2.08</td><td class="n">0.153</td></tr>
-<tr><td><code>bucket_size</code></td><td class="n">1</td><td class="n">0.0000</td><td class="n">0.0000</td><td class="n">0.01</td><td class="n">0.932</td></tr>
-<tr><td><code>batch</code> × <code>bucket</code></td><td class="n">1</td><td class="n">0.0000</td><td class="n">0.0000</td><td class="n">0.00</td><td class="n">0.977</td></tr>
-<tr><td>residual</td><td class="n">87</td><td class="n">0.5420</td><td class="n">0.0062</td><td class="n">—</td><td class="n">—</td></tr>
+<tr><td>block (target × seed)</td><td class="n">29</td><td class="n">376.8616</td><td class="n">12.9952</td><td class="n">—</td><td class="n">—</td></tr>
+<tr><td><code>sigma</code></td><td class="n">2</td><td class="n">0.0087</td><td class="n">0.0044</td><td class="n">0.48</td><td class="n">0.6179</td></tr>
+<tr><td><code>batch_size</code></td><td class="n">1</td><td class="n">0.0315</td><td class="n">0.0315</td><td class="n">3.49</td><td class="n">0.0625</td></tr>
+<tr><td><code>bucket_size</code></td><td class="n">1</td><td class="n">0.0084</td><td class="n">0.0084</td><td class="n">0.93</td><td class="n">0.3362</td></tr>
+<tr><td><code>sigma</code> × <code>batch_size</code></td><td class="n">2</td><td class="n">0.0006</td><td class="n">0.0003</td><td class="n">0.03</td><td class="n">0.9658</td></tr>
+<tr><td><code>sigma</code> × <code>bucket_size</code></td><td class="n">2</td><td class="n">0.0121</td><td class="n">0.0061</td><td class="n">0.67</td><td class="n">0.5121</td></tr>
+<tr><td><code>batch_size</code> × <code>bucket_size</code></td><td class="n">1</td><td class="n">0.0003</td><td class="n">0.0003</td><td class="n">0.03</td><td class="n">0.8592</td></tr>
+<tr><td><code>sigma</code> × <code>batch_size</code> × <code>bucket_size</code></td><td class="n">2</td><td class="n">0.0002</td><td class="n">0.0001</td><td class="n">0.01</td><td class="n">0.9887</td></tr>
+<tr><td>residual</td><td class="n">319</td><td class="n">2.8804</td><td class="n">0.0090</td><td class="n">—</td><td class="n">—</td></tr>
 </tbody>
 </table>
 </div>
-<p class="fn">Response is log(hit rate); 120 runs, 30 blocks, 4 treatments. Terms involving
-<code>sigma</code> carry 0 df and are omitted: that axis is constant in the data available.</p>
+<p class="fn">Response is log(hit rate); 360 runs, 30 blocks, 12 treatments, residual on 319 df.
+Every term is now estimable, <code>sigma</code> included. Nothing reaches p&nbsp;=&nbsp;0.05. The
+closest, <code>batch_size</code> at 0.0625, is also the term that pointed the other way at three
+seeds. These sums of squares were produced independently by two implementations of the same
+decomposition — <code>anova_hit_sweep.py</code> (job 428498) and
+<code>render_hit_figures.py</code> (job 428505) — and agree to four decimal places.</p>
 
 <figure>
   <div id="var"></div>
-  <figcaption><b>Figure 2.</b> Where the variance is. The target × seed block absorbs 99.6% of the
-  total sum of squares, unexplained run-to-run variation a further 0.44%, and the two
-  hyperparameters together 0.010%. This is the result: on these axes the method's performance is a
-  property of the problem and the seed, not of the configuration.</figcaption>
+  <figcaption><b>Figure 2.</b> Where the variance is, every term shown separately. The
+  target&nbsp;×&nbsp;seed block absorbs <b>99.2%</b> of the total sum of squares, unexplained
+  run-to-run variation a further 0.76%, and all seven treatment terms together <b>0.016%</b> — bar
+  lengths are log-scaled or the treatment terms would be invisible. This is the result: on these
+  axes the method's performance is a property of the problem and the seed, not of the
+  configuration.</figcaption>
 </figure>
 
 <h3>4.3 Effect sizes, with bounds</h3>
 <p>A null hypothesis that is not rejected is not by itself informative — it may only mean the study
 was too small. The residual mean square bounds how large an effect could have hidden. With
-MS<sub>res</sub> = 0.0062 on 87 df and 60 runs per level, the standard error of a level difference is
-0.0144 log units, giving:</p>
+MS<sub>res</sub> = 0.0090 on 319 df and 180 runs per level, the standard error of a level difference is
+0.0100 log units, giving:</p>
 
 <figure>
   <div id="forest"></div>
   <figcaption><b>Figure 3.</b> Estimated multiplicative effect on hit rate with 95% confidence
-  intervals, blocks removed. Both intervals comfortably contain 1.0. The useful statement is not
-  "no effect" but <b>"no effect larger than about 5%"</b> — and a 5% relative change in hit rate does
-  not justify a tuned configuration over the shipped default.</figcaption>
+  intervals, blocks removed, each level against its axis's lowest. All four intervals contain 1.0;
+  <code>batch_size</code>&nbsp;64&nbsp;vs&nbsp;32 is the only one that comes near excluding it, with
+  a lower bound of 0.999. The useful statement is not "no effect" but <b>"no effect larger than
+  about 4%"</b> — and a 4% relative change in hit rate, on a quantity whose seed standard deviation
+  on 5ht1b is four percentage points, does not justify a tuned configuration over the shipped
+  default.</figcaption>
 </figure>
 
+<h3>4.4 What happened to <code>batch_size</code></h3>
+
+<p>The earlier 3-seed sweep on <code>arubani</code> (jobs 500294/500310 parp1, 500367 fa7, 500382
+5ht1b — 108 runs) found exactly one axis with support:</p>
+
+<div class="scroll">
+<table>
+<thead><tr><th>evidence</th><th class="n">runs</th><th class="n">F</th><th class="n">p</th><th>winner</th><th class="n">effect</th></tr></thead>
+<tbody>
+<tr><td>3 seeds, <code>arubani</code></td><td class="n">108</td><td class="n">4.73</td><td class="n">0.032</td><td><b>batch_size = 32</b></td><td class="n">1.041×</td></tr>
+<tr><td>10 seeds, this study</td><td class="n">360</td><td class="n">3.49</td><td class="n">0.0625</td><td><b>batch_size = 64</b></td><td class="n">1.019×</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>The effect did not merely weaken — <b>it changed sign</b>, and did so while losing significance.
+This matters more than the p-value, because of <i>why</i> it was acted on. A smaller batch buys more
+gradient steps per oracle call, which is what REINVENT4 lacks relative to saturn's augmentation
+rounds; <code>reinvent4/hit/hparams.yaml</code> states that in advance and calls batch size "the key
+knob under a tight budget". The prediction being made before the data was the safeguard against
+selecting on noise, and it is the part that failed. The earlier analysis also noted that p = 0.032
+would not survive a Bonferroni correction across seven effects (0.0071); that caveat was correct.</p>
+
 <div class="callout ok">
-  <b>Corroboration.</b> An independent, fully-crossed 12-combination × 3-seed sweep of this grid on
-  parp1, run on <code>arubani</code> (jobs 500294 / 500310), returned F = 0.81, p = 0.627 — also a
-  null, over all three levels of <code>sigma</code>. Two machines, two seed counts, the same verdict
-  for the axes they share.
+  <b>The frozen configuration does not change — its justification does.</b>
+  <code>sigma</code>&nbsp;=&nbsp;128, <code>batch_size</code>&nbsp;=&nbsp;32,
+  <code>bucket_size</code>&nbsp;=&nbsp;3000 are retained, now explicitly on <i>absence</i> of
+  evidence on all three axes: 128 is REINVENT4's own default, 3000 equals the budget so the Murcko
+  bucket can never fill and the filter is inert by construction, and 32 is kept because nothing
+  distinguishes it from 64. Switching to 64 on a p&nbsp;=&nbsp;0.0625 point estimate that has
+  already reversed once would be the same mistake in the opposite direction, on weaker evidence.
+  Recorded in <code>BEST_HPARAMS.md</code> and pinned by
+  <code>reinvent4/tests/test_frozen_hit_config.py</code>.
 </div>
 
 <!-- ══════════════════ 5 ══════════════════ -->
@@ -417,10 +497,24 @@ excluded from the mean. <i>fallback</i> counts runs over all 18 scored, includin
   scoring stages so they cannot diverge again. Both were <b>proved to fail against the pre-fix
   code</b> (job 426559, run on a throwaway copy with the defect restored) and to pass after it
   (job 426555: 2 failed, 215 passed, the two being the pre-existing untracked-launcher failures).
-  Arms 4–7 are re-running as <b>job 426560</b>, sized from this study's own measurements — 7:00:00
+  Arms 4–7 were re-run as <b>job 426560</b>, sized from this study's own measurements — 7:00:00
   and 24G against a measured maximum of 2:37:23 and 15.9&nbsp;GiB — rather than the 22:30:00 and 48G
-  the first attempt reserved. <b>Section 5 above records the failed run and is not superseded by the
-  rerun</b>; it will be when 426560 is scored across both submissions.
+  the first attempt reserved. <b>Section 5 above records the first failed run and is not superseded
+  by the rerun.</b>
+</div>
+
+<div class="callout bad">
+  <b>The rerun failed too, for an unrelated reason — 2026-12-08.</b> The <code>lead_smiles</code>
+  defect was genuinely fixed: all 72 runs of job 426560 validated and trained, where none had
+  before. But 66 of them still scored nothing. REINVENT4 terminates <i>every</i> stage when one
+  ends on <code>max_steps</code> rather than <code>max_score</code>
+  (<code>run_staged_learning.py:372-377</code> logs "Terminating all stages" and breaks), and 66
+  warm-ups never reached <code>max_score</code> 0.65 within 300 steps — so the budgeted stage that
+  follows never ran. The evidence is one-to-one: a <code>warmup.chkpt</code> exists for all 18 runs
+  per shard, an <code>agent.chkpt</code> for only 1–2. <b>The warm-up mechanism remains
+  unmeasured</b>, and nothing is resubmitted until the termination question is decided — all three
+  available repairs have real problems, and one of them provably does not work. Written up in
+  <code>reports/2026-12-08-yerevann-port/05-warmup-terminates-the-whole-run.md</code>.
 </div>
 
 <h3>5.1 What can and cannot be said</h3>
@@ -432,9 +526,12 @@ each arm pinned to the seed's score, that difference is not interpretable as a m
 <!-- ══════════════════ 6 ══════════════════ -->
 <h2>6 · Threats to validity</h2>
 <ol>
-<li><b>The grid is one-third traversed, and not at random.</b> All results are conditional on
-<code>sigma = 128</code>. If <code>sigma</code> interacts with <code>batch_size</code>, this study
-cannot see it.</li>
+<li><b>The grid's three axes are exhausted, and they are not the only axes.</b> This threat
+replaces the coverage warning carried until 2026-12-09, when the grid was one-third traversed: it is
+now fully crossed, and <code>sigma</code> × <code>batch_size</code> is estimable and null
+(p&nbsp;=&nbsp;0.97). What remains unknown is whether anything <i>outside</i> these three axes moves
+the hit rate. Nothing here licenses the claim that REINVENT4 is untunable — only that these three
+knobs are not where its performance lives.</li>
 <li><b>The oracle is not deterministic at a fixed seed.</b> Two runs of the same configuration differ
 by more than the <code>--cpu 1</code> versus <code>--cpu 2</code> contrast does
 (<code>reports/2026-12-05-oracle-determinism/</code>). Part of the residual term is oracle noise, not
@@ -454,20 +551,25 @@ are present here. No test covering the metric path or the runners is affected.</
 <!-- ══════════════════ 7 ══════════════════ -->
 <h2>7 · Conclusions</h2>
 <ol>
-<li><b>Do not tune <code>batch_size</code> or <code>bucket_size</code> for the Reinvent RNN on hit tasks.</b> Their
-effects are bounded below the threshold at which a tuned configuration would be worth defending, and
-an independent full sweep on a second machine agrees.</li>
-<li><b>Seed count is load-bearing.</b> Within-arm seed spread reaches 4.33 points on 5ht1b against
-arm differences under 0.9. The move from three seeds to ten is what makes the bound in §4.3
-narrow enough to be useful.</li>
-<li><b>Wait for <code>sigma</code>.</b> It is the axis with an actual prior — saturn's best is 256,
-not the default 128 — and it is the one the data cannot yet speak to. It is also the only hit
-axis whose result would plausibly carry to the Mol2Mol runs, since it scales the likelihood
-term rather than the sampler.</li>
-<li><b>The lead screen had to be re-run, not re-analysed</b> — done the same day.
-<code>runner_common.py:229</code> is fixed, two regression tests now cover REINVENT4's parameter
-collection, and arms 4–7 are re-running as job 426560. Until they land and both submissions are
-scored together, the screen still has no result.</li>
+<li><b>Do not tune <code>sigma</code>, <code>batch_size</code> or <code>bucket_size</code> for
+the Reinvent RNN on hit tasks.</b> All three effects are bounded within about ±4%, far below the
+threshold at which a tuned configuration would be worth defending. The frozen row is kept at the
+shipped defaults and recorded as resting on absence of evidence.</li>
+<li><b>Seed count is load-bearing, and this study is the demonstration.</b> Within-arm seed
+spread reaches 4.43 points on 5ht1b against combination differences under 0.9. The move from three
+seeds to ten both tightened the bound in §4.3 and <i>reversed</i> the one effect the three-seed
+study reported. The paper's ten seeds are part of the task definition, not a robustness
+nicety.</li>
+<li><b><code>sigma</code> is measured, and it is null.</b> It was the axis with an actual prior —
+saturn's best is 256, not REINVENT4's default 128 — and the one an earlier version of this report
+had to wait for. Over all three levels it moves the hit rate by 1.1% (p&nbsp;=&nbsp;0.62). Since it
+scales the likelihood term rather than the sampler, this was also the hit axis most likely to carry
+to the Mol2Mol runs; that transfer is now not worth attempting.</li>
+<li><b>The lead screen has failed twice, for two different reasons.</b>
+<code>runner_common.py:229</code> is fixed and pinned by two regression tests, and job 426560's runs
+all trained — but 66 of 72 still scored nothing, because a stage ending on <code>max_steps</code>
+terminates every stage after it. The screen still has no result, and the warm-up mechanism it exists
+to test is still unmeasured.</li>
 <li><b>Reconsider the lead task's budget before trusting any lead comparison.</b> At B = 1000, two to
 three molecules per run satisfy H and about half of all runs fall back to the seed's score. Arms will
 separate on a handful of molecules, which is a property of the task as configured, not of the
@@ -498,20 +600,16 @@ const cv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim(
 const txt=(s,a)=>{const t=el("text",a);t.textContent=s;return t;};
 
 /* ── Figure 1: every run, log axis, by target × arm ───────────────────── */
-const ARMS=[["b32·k25","--s1"],["b32·k3000","--s2"],["b64·k25","--s3"],["b64·k3000","--s4"]];
+// generated by reinvent4/tools/render_hit_figures.py -- do not hand-edit
+// 360 runs, 12 combinations, seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+const ARMS=[["σ128 b32 k25","--s1"],["σ128 b32 k3000","--s1"],["σ128 b64 k25","--s1"],["σ128 b64 k3000","--s1"],["σ256 b32 k25","--s2"],["σ256 b32 k3000","--s2"],["σ256 b64 k25","--s2"],["σ256 b64 k3000","--s2"],["σ512 b32 k25","--s3"],["σ512 b32 k3000","--s3"],["σ512 b64 k25","--s3"],["σ512 b64 k3000","--s3"]];
 const DATA={
- parp1:[[7.47,7.20,7.00,6.90,6.63,6.50,6.30,5.77,5.63,5.17],
-        [6.60,6.60,6.57,6.53,6.50,6.50,6.23,6.03,6.03,5.90],
-        [6.70,6.53,6.47,6.30,6.20,6.13,6.10,5.90,5.87,5.73],
-        [7.30,7.27,6.93,6.77,6.50,6.20,6.03,5.87,5.57,5.53]],
- fa7:  [[2.47,2.10,2.03,2.00,1.97,1.93,1.93,1.87,1.73,1.43],
-        [2.07,2.03,2.03,2.03,1.97,1.93,1.90,1.87,1.77,1.57],
-        [2.40,2.37,2.30,2.27,2.23,2.20,2.10,1.97,1.90,1.67],
-        [2.37,2.33,2.27,2.23,2.13,2.10,2.07,2.00,1.87,1.77]],
- "5ht1b":[[31.13,28.77,27.27,26.20,26.07,23.40,21.90,21.13,20.07,17.07],
-        [29.83,29.60,26.67,25.60,25.30,23.73,22.37,22.30,21.23,19.53],
-        [31.60,28.67,27.97,27.73,24.43,23.03,21.80,20.37,19.10,18.97],
-        [30.70,28.20,26.63,24.57,24.57,22.47,22.00,20.50,19.73,18.20]]};
+  "parp1":[[7.4667,6.5,6.9,5.7667,7.2,7,6.3,6.6333,5.1667,5.6333],[6.6,6.5,6.5,6.0333,6.5333,6.6,6.0333,6.5667,5.9,6.2333],[6.1,6.3,6.1333,5.8667,6.5333,5.7333,6.4667,5.9,6.2,6.7],[5.5333,6.7667,6.5,7.3,7.2667,6.2,6.0333,5.5667,5.8667,6.9333],[6.1,6.4667,7.1,7,6.1,5.7,6.9667,6.2333,5.1333,5.6333],[7.0667,6.5667,7.6667,6.2,7,6.7333,6.1333,6.4333,5.9667,6.0667],[5.9667,5.7667,6.8667,6.4,7.1667,5.6,6,6.4667,6.7333,6.3333],[6.5,6.2667,7.0667,6.9333,7.0667,5.7333,5.5333,5.9,6.5,7.5333],[6.3333,6.8667,7,4.9667,6.0333,6.2667,6.4333,7.1,5.9,6.5],[7.9333,6.2667,7.5667,6.7667,5.7,6.5667,6.5,5.9,6.6333,7.9],[5.9667,5.9,6.6667,5.6,6.3667,5.8,6.2,6.7333,6.6,6.2667],[5.8,6.4667,7.2,5.8333,6.5667,6.2667,6.8,6.3667,6.2667,6.5667]],
+  "fa7":[[2,2.4667,2.1,1.7333,2.0333,1.9333,1.8667,1.9333,1.9667,1.4333],[2.0333,2.0333,1.9667,1.5667,1.8667,1.9,1.7667,2.0333,1.9333,2.0667],[2.3,2.2333,2.4,1.6667,1.9,1.9667,2.2,2.2667,2.1,2.3667],[2.2333,2.1333,2,1.7667,1.8667,2.2667,2.1,2.3667,2.3333,2.0667],[2,2.9333,1.9333,1.6667,1.9,1.9,1.9333,1.4667,1.6333,1.5667],[1.7667,2.2,1.8333,1.6333,1.9667,2.6333,1.6,1.9667,1.9667,2.2],[1.8667,2.4,2.1,1.8,2.0667,1.9667,2.4333,1.3667,2.2333,1.9333],[2.2333,2.2,2.3667,1.7667,2.0333,1.7333,2.1667,2.0667,1.8333,2.1],[1.7,1.8,2.0333,1.8667,1.7667,1.6667,1.5667,2.3667,2.3,1.8667],[1.4667,2.2333,2.3,1.6333,1.6667,1.4667,2.2667,1.5333,2.2,1.6],[2.3667,1.8333,2.2667,1.9667,2.0667,1.8667,2.3667,1.8333,1.7,2.4667],[1.8333,1.8333,2.0667,2.1333,1.7333,2.1333,2.2333,1.8667,2.5,1.8333]],
+  "5ht1b":[[21.1333,27.2667,21.9,28.7667,26.0667,17.0667,20.0667,31.1333,23.4,26.2],[21.2333,26.6667,22.3667,29.6,25.3,19.5333,22.3,29.8333,23.7333,25.6],[19.1,28.6667,21.8,27.9667,24.4333,18.9667,20.3667,31.6,23.0333,27.7333],[19.7333,26.6333,20.5,28.2,24.5667,18.2,22,30.7,22.4667,24.5667],[20,27.3667,21.9,27.9667,25.5333,19,21.5667,29.7667,23,26.5667],[19.1,28.3,21.3333,27.7667,26.9667,17.8333,21.4333,30.5667,21.5,24.8667],[18.9,26.6,22.0333,30.4333,24.2,16.7667,19.8667,28,23.5667,26.7667],[21,26.8667,20.6667,29.5333,24.9333,17.5667,22.5,29.1667,22.4333,25.6],[21.3,27.7667,20.5333,30.6333,26.6333,18.5333,21.3,29.9667,23,23.6],[19.8,28.8667,22,29.3333,25.4667,17.7333,21.4667,28.6333,22.6667,25],[21.2333,27.8,21.3667,27.4333,24.0333,16,21.7,30.4,24.8,26.6333],[20.5,26.3333,21.4667,27.1,26.5333,17.9,22.1667,30.6,23.3667,25.5667]],
+};
+const SS=[["block (target x seed)",376.8616,"--accent"],["sigma",0.0087,"--ink"],["batch_size",0.0315,"--ink"],["bucket_size",0.0084,"--ink"],["sigma x batch_size",0.0006,"--ink"],["sigma x bucket_size",0.0121,"--ink"],["batch_size x bucket_size",0.0003,"--ink"],["sigma x batch_size x bucket_size",0.0002,"--ink"],["residual",2.8804,"--faint"]];
+const E=[["sigma  256 vs 128",0.9902,0.9666,1.0144],["sigma  512 vs 128",0.9891,0.9655,1.0133],["batch_size  64 vs 32",1.0189,0.9990,1.0392],["bucket_size  3000 vs 25",1.0097,0.9900,1.0298]];
 
 function dots(){
   const W=800,padL=46,padR=12,padT=14,padB=46,H=330;
@@ -519,7 +617,7 @@ function dots(){
   const lo=1.2, hi=36;
   const y=v=>padT+plotH*(Math.log(hi)-Math.log(v))/(Math.log(hi)-Math.log(lo));
   const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img",
-    "aria-label":"Hit rate of all 120 runs by target and arm, logarithmic scale"});
+    "aria-label":"Hit rate of all 360 runs by target and grid combination, logarithmic scale"});
 
   [1.5,2,3,5,10,20,30].forEach(t=>{
     svg.appendChild(el("line",{x1:padL,y1:y(t),x2:W-padR,y2:y(t),stroke:cv("--line-soft"),"stroke-width":1}));
@@ -534,15 +632,15 @@ function dots(){
       stroke:cv("--line"),"stroke-dasharray":"3 3"}));
     svg.appendChild(txt(tg,{x:x0+gw/2,y:H-22,"text-anchor":"middle",fill:cv("--ink"),
       "font-size":12.5,"font-weight":600,"font-family":"ui-sans-serif,system-ui,sans-serif"}));
-    const aw=gw/4.4, off=(gw-aw*4)/2;
+    const nA=ARMS.length, aw=gw/(nA+0.6), off=(gw-aw*nA)/2;
     DATA[tg].forEach((vals,ai)=>{
       const cx=x0+off+aw*ai+aw/2, col=cv(ARMS[ai][1]);
       const mean=vals.reduce((a,b)=>a+b,0)/vals.length;
-      svg.appendChild(el("line",{x1:cx-aw*0.42,y1:y(mean),x2:cx+aw*0.42,y2:y(mean),
-        stroke:col,"stroke-width":2.4,"stroke-linecap":"round"}));
+      svg.appendChild(el("line",{x1:cx-aw*0.40,y1:y(mean),x2:cx+aw*0.40,y2:y(mean),
+        stroke:col,"stroke-width":2.0,"stroke-linecap":"round"}));
       vals.forEach((v,k)=>{
-        const jitter=((k%5)-2)*(aw*0.11);
-        const c=el("circle",{cx:cx+jitter,cy:y(v),r:2.7,fill:col,opacity:.55});
+        const jitter=((k%5)-2)*(aw*0.15);
+        const c=el("circle",{cx:cx+jitter,cy:y(v),r:2.1,fill:col,opacity:.5});
         const ti2=el("title");ti2.textContent=`${tg} · ${ARMS[ai][0]} · ${v.toFixed(2)}%`;
         c.appendChild(ti2);svg.appendChild(c);
       });
@@ -555,10 +653,6 @@ function dots(){
 
 /* ── Figure 2: variance decomposition ─────────────────────────────────── */
 function varfig(){
-  const SS=[["block (target × seed)",124.0156,"--accent"],
-            ["residual (run-to-run)",0.5420,"--muted"],
-            ["batch_size",0.0130,"--s2"],
-            ["bucket_size + interaction",0.0000,"--s3"]];
   const total=SS.reduce((a,b)=>a+b[1],0);
   const W=800,padL=190,padR=96,H=SS.length*34+16;
   const plotW=W-padL-padR;
@@ -587,15 +681,12 @@ function varfig(){
 
 /* ── Figure 3: effect sizes with 95% CI (ratio scale) ─────────────────── */
 function forest(){
-  // SE of a level difference = sqrt(2 * MSres / 60) = 0.014376 log units; t(.975, 87) = 1.9876
-  const E=[["batch_size  64 vs 32",1.021,0.9922,1.0506],
-           ["bucket_size 3000 vs 25",0.9987,0.9705,1.0276]];
   const W=800,padL=190,padR=70,H=E.length*46+40;
-  const plotW=W-padL-padR, lo=0.95, hi=1.08;
+  const plotW=W-padL-padR, lo=0.955, hi=1.045;
   const x=v=>padL+plotW*(v-lo)/(hi-lo);
   const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img",
     "aria-label":"Effect sizes with 95 percent confidence intervals"});
-  [0.96,0.98,1.00,1.02,1.04,1.06,1.08].forEach(t=>{
+  [0.96,0.98,1.00,1.02,1.04].forEach(t=>{
     svg.appendChild(el("line",{x1:x(t),y1:16,x2:x(t),y2:H-26,
       stroke:t===1?cv("--ink"):cv("--line-soft"),"stroke-width":t===1?1.3:1}));
     svg.appendChild(txt(t.toFixed(2)+"×",{x:x(t),y:H-12,"text-anchor":"middle",

@@ -85,8 +85,13 @@ source "$PROJECT_ROOT/reinvent4/slurm/_phase2_common.sh"
 
 p2_setup_env
 p2_assert_test_task hit --target "$TARGET"
-# BEST_HPARAMS.md: REINVENT4 / Hit -> sigma=128, batch_size=32, bucket_size=25, reward geam.
-p2_assert_frozen_config "$CONFIG" 128 32 25
+# BEST_HPARAMS.md: REINVENT4 / Hit -> sigma=128, batch_size=32, bucket_size=3000, reward geam.
+# CORRECTED 2026-12-09: this line said bucket_size=25 and would have aborted every Phase 2
+# hit job at the assertion, because hit.json has held 3000 since the 2026-12-05 selection
+# (exp-1, not exp-0). The guard was right to be loud; the value inside it was the stale
+# one. bucket_size=3000 equals the budget, so the Murcko bucket can never fill and the
+# diversity filter is inert by construction -- which is why freezing it costs nothing.
+p2_assert_frozen_config "$CONFIG" 128 32 3000
 p2_start_oracle 5200
 echo "runner:  $TARGET  seeds [$SEEDS]  budget $BUDGET  max_workers $MAX_WORKERS"
 echo

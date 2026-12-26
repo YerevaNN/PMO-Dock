@@ -71,6 +71,25 @@ reinvent4/priors/
 !genetic_chemllama/slurm/*.slurm
 !benchmark/slurm/*.slurm
 
+# The `*rerun*` rule above is for ad-hoc scratch, but it is a bare name fragment and so
+# it also swallows anything whose name legitimately contains the word. It silently hid
+# reports/2026-12-08-yerevann-port/34-what-the-rerun-would-cost.md (renamed), and then
+# these two, which are NOT scratch: lead_rerun_truncated.slurm reads the manifest from
+# the repo, so an untracked manifest means job 479206 cannot be reproduced from a clean
+# checkout. `git status` gives no warning when a new file lands on an ignore rule --
+# check with `git check-ignore -v` after adding one whose name contains `rerun` or `plot`.
+!reinvent4/lead/rerun_truncated_cells.tsv
+!reinvent4/tests/test_lead_rerun_manifest.py
+
+# Same trap, third occurrence: `*rerun*` and `*plot*` also catch report files, whose
+# names describe their subject and so legitimately contain both words. The lab notebook
+# holds prose and small verbatim job outputs only -- nothing large is allowed there by
+# policy (reports/README.md) -- so re-include its text wholesale rather than negating a
+# filename at a time. Scoped to .md and .txt so this cannot accidentally re-include a
+# cache directory or a binary.
+!reports/**/*.md
+!reports/**/*.txt
+
 /reinvent4/paper/
 
 # reports/, .claude/ and CLAUDE.md are tracked as of 2026-12-04. They were previously

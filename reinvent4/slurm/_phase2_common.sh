@@ -139,6 +139,52 @@ print(f"split check: {category} {what} {mols if mols != [None] else ''} -- held-
 PY
 }
 
+# The mirror image, for a run on VALIDATION tasks at the frozen configuration. Spec has
+# no validation numbers at all -- its row in BEST_HPARAMS.md was inherited from hit rather
+# than swept -- so a paper update needs the two validation antitargets run at the same
+# configuration the test tasks will use.
+#
+# This checks POSITIVE membership in the validation tuple rather than `not
+# is_test_task`. The difference matters: is_test_task returns False for an antitarget it
+# has never heard of, so a typo would sail through a negated check and be reported as a
+# validation number.
+#
+#   p2_assert_validation_task spec --antitarget 7uyt
+#   p2_assert_validation_task hit  --target parp1
+p2_assert_validation_task() {
+  local category="$1"; shift
+  "$REINVENT_PY" - "$category" "$@" <<'PYVALID'
+import sys
+from benchmark.splits import (
+    HIT_VALIDATION_TARGETS, LEAD_VALIDATION_TASKS, SPEC_VALIDATION_ANTITARGETS,
+)
+
+category, rest = sys.argv[1].lower(), sys.argv[2:]
+opts = dict(zip(rest[::2], rest[1::2]))
+target, antitarget = opts.get("--target"), opts.get("--antitarget")
+mols = [int(x) for x in opts.get("--seed-mols", "").split()] or [None]
+
+if category == "hit":
+    ok, what = target in HIT_VALIDATION_TARGETS, target
+elif category == "spec":
+    ok, what = antitarget in SPEC_VALIDATION_ANTITARGETS, antitarget
+elif category == "lead":
+    ok = all((target, m) in LEAD_VALIDATION_TASKS for m in mols)
+    what = f"{target} mols {mols}"
+else:
+    sys.exit(f"unknown task category {category!r}")
+
+if not ok:
+    sys.exit(
+        f"REFUSING: {category} {what!r} is not a VALIDATION task.\n"
+        "This script runs validation tasks only. A held-out test task belongs in the\n"
+        "phase2_* launchers, and a name this module does not recognise is a typo --\n"
+        "benchmark/splits.py enumerates both sides of the split."
+    )
+print(f"split check: {category} {what} -- validation task, OK")
+PYVALID
+}
+
 # One oracle process per array task. Not two: job 500361's 14% single-interpreter penalty
 # was measured for ONE oracle serving 120 cores; at ~24 cores per task this is the same
 # cores-per-oracle regime as that job's 8-process row, which was the fastest it measured.

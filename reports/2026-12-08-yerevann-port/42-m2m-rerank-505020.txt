@@ -1,0 +1,248 @@
+machine: slurm  (profile: reinvent4/slurm/machines/slurm.env)
+paths:   project=/home/gsimonyan/PMO-Dock scratch=/mnt/weka/gsimonyan
+python:  oracle=/mnt/weka/gsimonyan/envs/vina-oracle/bin/python
+         agent=/mnt/weka/gsimonyan/envs/reinvent4/bin/python
+########## 1. the 48 arms re-ranked, current rule, with marginals ##########
+924 runs under 48 configurations; budget 1000; exclude_lead=False; similarity_in_filter=True
+
+METRIC: top-1 docking score among molecules satisfying QED [0.60, 1.00],
+        SA [1.00, 4.00] and similarity >= 0.60; if that does not beat the seed
+        molecule's own docking score, the seed's score is reported instead.
+THIS IS the lead metric as of 2026-12-21: the per-target hit docking floor was
+dropped from the filter that day (13 of 15 seeds failed it). For the OLD rule,
+needed to compare against the published rows, see analyze_lead_grid.py.
+
+ranked by mean score over all task x seed runs, best first.
+
+ # sigma batch   dist temp bucket | runs full short |   mean +-    sd | centred +-    sd | earned seed-win no-improve | pass/run sim(top1)
+------------------------------------------------------------------------------------------------------------------------------------------
+ 1   512    32  99999  1.0   1000 |   18   18     0 |  9.511 +- 1.628 |  +0.598 +- 1.088 |     17        0    1/18    |    298.2     0.644
+ 2   128    64  99999  1.0   1000 |   20   18     2 |  9.505 +- 1.652 |  +0.453 +- 1.088 |     19        0    1/20    |    323.2     0.647
+ 3   512    32    100  1.0   1000 |   18   18     0 |  9.478 +- 1.644 |  +0.565 +- 1.140 |     17        0    1/18    |    292.9     0.656
+ 4   128    64  99999  0.8   1000 |   21   18     3 |  9.476 +- 1.582 |  +0.405 +- 1.001 |     21        0    0/21    |    313.7     0.645
+ 5   128    64    100  1.0   1000 |   19   18     1 |  9.474 +- 1.519 |  +0.488 +- 0.851 |     18        0    1/19    |    305.2     0.661
+ 6   128    64    100  1.2   1000 |   19   18     1 |  9.442 +- 1.609 |  +0.529 +- 1.097 |     19        0    0/19    |    278.6     0.648
+ 7   512    64    100  1.0     25 |   18   18     0 |  9.400 +- 1.812 |  +0.487 +- 1.258 |     17        0    1/18    |    295.9     0.646
+ 8   512    64    100  1.0   1000 |   18   18     0 |  9.339 +- 1.625 |  +0.426 +- 1.094 |     17        0    1/18    |    287.8     0.660
+ 9   128    64  99999  1.2   1000 |   18   18     0 |  9.328 +- 1.592 |  +0.415 +- 1.099 |     17        0    1/18    |    295.7     0.641
+10   128    64  99999  1.0     25 |   19   18     1 |  9.326 +- 1.781 |  +0.340 +- 1.178 |     19        0    0/19    |    306.8     0.654
+11   128    64    100  1.0     25 |   20   18     2 |  9.315 +- 1.648 |  +0.333 +- 1.167 |     19        0    1/20    |    286.1     0.673
+12   128    64    100  0.8     25 |   23   18     5 |  9.252 +- 1.867 |  +0.110 +- 1.328 |     21        0    2/23    |    301.7     0.665
+13   512    64    100  1.2     25 |   18   18     0 |  9.239 +- 1.863 |  +0.326 +- 1.701 |     17        0    1/18    |    272.4     0.642
+14   512    64  99999  1.0   1000 |   18   18     0 |  9.211 +- 1.959 |  +0.298 +- 1.483 |     16        0    2/18    |    289.4     0.678
+15   512    64    100  0.8   1000 |   18   18     0 |  9.178 +- 1.989 |  +0.265 +- 1.552 |     17        0    1/18    |    274.5     0.648
+16   512    64  99999  1.0     25 |   18   18     0 |  9.139 +- 1.781 |  +0.226 +- 1.521 |     17        0    1/18    |    269.1     0.639
+17   128    32    100  1.0     25 |   18    8    10 |  9.089 +- 1.640 |  +0.176 +- 1.060 |     17        0    1/18    |    267.3     0.660
+18   128    32  99999  1.0     25 |   18    9     9 |  9.061 +- 1.571 |  +0.148 +- 1.024 |     16        0    2/18    |    248.8     0.632
+19   512    64    100  1.2   1000 |   18   18     0 |  9.044 +- 2.199 |  +0.131 +- 1.748 |     17        0    1/18    |    292.6     0.640
+20   512    32  99999  0.8   1000 |   18   18     0 |  9.033 +- 1.996 |  +0.120 +- 1.625 |     16        0    2/18    |    310.3     0.660
+21   128    64  99999  0.8     25 |   24   18     6 |  8.996 +- 2.129 |  -0.136 +- 1.719 |     21        0    3/24    |    291.1     0.649
+22   128    32    100  1.0   1000 |   18    9     9 |  8.989 +- 1.601 |  +0.076 +- 1.055 |     16        0    2/18    |    252.3     0.663
+23   512    64  99999  1.2   1000 |   18   18     0 |  8.961 +- 2.238 |  +0.048 +- 1.867 |     16        0    2/18    |    277.5     0.642
+24   512    32  99999  1.0     25 |   18   18     0 |  8.939 +- 1.840 |  +0.026 +- 1.205 |     17        0    1/18    |    272.7     0.659
+25   128    64    100  1.2     25 |   18   18     0 |  8.917 +- 1.686 |  +0.004 +- 1.321 |     17        0    1/18    |    292.1     0.662
+26   128    64    100  0.8   1000 |   23   18     5 |  8.896 +- 1.894 |  -0.222 +- 1.487 |     21        0    2/23    |    298.1     0.658
+27   128    64  99999  1.2     25 |   18   18     0 |  8.889 +- 1.941 |  -0.024 +- 1.469 |     17        0    1/18    |    290.0     0.657
+28   128    32    100  0.8   1000 |   18    4    14 |  8.861 +- 1.593 |  -0.052 +- 1.001 |     15        0    3/18    |    226.8     0.652
+29   128    32    100  1.2     25 |   18    9     9 |  8.844 +- 1.920 |  -0.069 +- 1.533 |     16        0    2/18    |    265.1     0.651
+30   512    32  99999  1.2     25 |   18   18     0 |  8.817 +- 1.887 |  -0.096 +- 1.396 |     15        0    3/18    |    288.2     0.660
+31   128    32  99999  0.8   1000 |   18    6    12 |  8.811 +- 1.645 |  -0.102 +- 1.102 |     16        0    2/18    |    223.2     0.661
+32   512    32    100  0.8   1000 |   18   18     0 |  8.789 +- 2.280 |  -0.124 +- 1.859 |     15        0    3/18    |    278.7     0.665
+33   512    32  99999  1.2   1000 |   18   18     0 |  8.789 +- 1.999 |  -0.124 +- 1.597 |     16        0    2/18    |    276.8     0.669
+34   128    32  99999  1.0   1000 |   27    9    18 |  8.774 +- 2.030 |  -0.078 +- 1.607 |     21        0    6/27    |    190.3     0.661
+35   512    64  99999  1.2     25 |   18   18     0 |  8.772 +- 2.207 |  -0.141 +- 1.847 |     16        0    2/18    |    274.7     0.637
+36   128    32    100  1.2   1000 |   18    9     9 |  8.772 +- 1.844 |  -0.141 +- 1.299 |     16        0    2/18    |    274.3     0.643
+37   512    32    100  1.0     25 |   19   18     1 |  8.753 +- 2.071 |  -0.160 +- 1.614 |     17        0    2/19    |    274.6     0.648
+38   512    32    100  1.2   1000 |   19   18     1 |  8.711 +- 2.217 |  -0.202 +- 1.818 |     15        0    4/19    |    309.6     0.670
+39   512    64    100  0.8     25 |   18   18     0 |  8.694 +- 1.988 |  -0.219 +- 1.820 |     16        0    2/18    |    281.3     0.656
+40   512    64  99999  0.8     25 |   18   18     0 |  8.672 +- 2.204 |  -0.241 +- 1.814 |     15        0    3/18    |    272.3     0.664
+41   512    32    100  0.8     25 |   20   18     2 |  8.590 +- 2.391 |  -0.322 +- 1.992 |     15        0    5/20    |    259.5     0.661
+42   512    64  99999  0.8   1000 |   18   18     0 |  8.561 +- 2.081 |  -0.352 +- 1.783 |     16        0    2/18    |    290.1     0.654
+43   128    32  99999  1.2   1000 |   27    9    18 |  8.537 +- 1.928 |  -0.315 +- 1.452 |     21        0    6/27    |    207.1     0.670
+44   512    32    100  1.2     25 |   19   18     1 |  8.468 +- 2.250 |  -0.444 +- 1.880 |     15        0    4/19    |    288.8     0.660
+45   128    32  99999  1.2     25 |   27    8    19 |  8.322 +- 1.924 |  -0.530 +- 1.637 |     22        0    5/27    |    202.0     0.656
+46   128    32    100  0.8     25 |   18    3    15 |  8.317 +- 1.912 |  -0.596 +- 1.460 |     14        0    4/18    |    227.2     0.666
+47   512    32  99999  0.8     25 |   20   18     2 |  8.015 +- 2.036 |  -0.897 +- 1.761 |     16        0    4/20    |    257.2     0.648
+48   128    32  99999  0.8     25 |   18    4    14 |  7.994 +- 1.950 |  -0.919 +- 1.516 |     15        0    3/18    |    227.3     0.626
+
+`centred` subtracts each task's own grid-wide mean before averaging, so it is
+the arm's offset from the grid in that task's units. `no-improve` counts runs
+whose best QED+SA-valid molecule did not beat the seed they started from.
+`earned` counts runs whose reported score came from a molecule the GENERATOR
+produced; `seed-win` runs that beat the reference only because the seed itself
+was resampled and re-docked higher. runs = earned + seed-win + no-improve. An
+arm with earned=0 measured its seeds, not the model (job 487250).
+`sim(top1)` is the mean ECFP4 similarity of the molecule actually reported;
+it is >= 0.60 by construction here, since similarity is in the filter.
+
+per-axis marginals on the centred score (mean over every run at that level):
+  sigma                128: -0.001 +- 1.333 (n=485)   512: +0.001 +- 1.624 (n=439)
+  batch_size           32: -0.159 +- 1.495 (n=466)   64: +0.161 +- 1.444 (n=458)
+  distance_threshold   100: +0.054 +- 1.456 (n=451)   99999: -0.051 +- 1.498 (n=473)
+  temperature          0.8: -0.198 +- 1.579 (n=311)   1.0: +0.266 +- 1.236 (n=304)   1.2: -0.062 +- 1.555 (n=309)
+  bucket_size          25: -0.118 +- 1.543 (n=461)   1000: +0.117 +- 1.402 (n=463)
+
+########## 2. per-task table ##########
+924 runs under 48 configurations; budget 1000; exclude_lead=False; similarity_in_filter=True
+
+METRIC: top-1 docking score among molecules satisfying QED [0.60, 1.00],
+        SA [1.00, 4.00] and similarity >= 0.60; if that does not beat the seed
+        molecule's own docking score, the seed's score is reported instead.
+THIS IS the lead metric as of 2026-12-21: the per-target hit docking floor was
+dropped from the filter that day (13 of 15 seeds failed it). For the OLD rule,
+needed to compare against the published rows, see analyze_lead_grid.py.
+
+ranked by mean score over all task x seed runs, best first.
+
+ # sigma batch   dist temp bucket | runs full short |   mean +-    sd | centred +-    sd | earned seed-win no-improve | pass/run sim(top1)
+------------------------------------------------------------------------------------------------------------------------------------------
+ 1   512    32  99999  1.0   1000 |   18   18     0 |  9.511 +- 1.628 |  +0.598 +- 1.088 |     17        0    1/18    |    298.2     0.644
+ 2   128    64  99999  1.0   1000 |   20   18     2 |  9.505 +- 1.652 |  +0.453 +- 1.088 |     19        0    1/20    |    323.2     0.647
+ 3   512    32    100  1.0   1000 |   18   18     0 |  9.478 +- 1.644 |  +0.565 +- 1.140 |     17        0    1/18    |    292.9     0.656
+ 4   128    64  99999  0.8   1000 |   21   18     3 |  9.476 +- 1.582 |  +0.405 +- 1.001 |     21        0    0/21    |    313.7     0.645
+ 5   128    64    100  1.0   1000 |   19   18     1 |  9.474 +- 1.519 |  +0.488 +- 0.851 |     18        0    1/19    |    305.2     0.661
+ 6   128    64    100  1.2   1000 |   19   18     1 |  9.442 +- 1.609 |  +0.529 +- 1.097 |     19        0    0/19    |    278.6     0.648
+ 7   512    64    100  1.0     25 |   18   18     0 |  9.400 +- 1.812 |  +0.487 +- 1.258 |     17        0    1/18    |    295.9     0.646
+ 8   512    64    100  1.0   1000 |   18   18     0 |  9.339 +- 1.625 |  +0.426 +- 1.094 |     17        0    1/18    |    287.8     0.660
+ 9   128    64  99999  1.2   1000 |   18   18     0 |  9.328 +- 1.592 |  +0.415 +- 1.099 |     17        0    1/18    |    295.7     0.641
+10   128    64  99999  1.0     25 |   19   18     1 |  9.326 +- 1.781 |  +0.340 +- 1.178 |     19        0    0/19    |    306.8     0.654
+11   128    64    100  1.0     25 |   20   18     2 |  9.315 +- 1.648 |  +0.333 +- 1.167 |     19        0    1/20    |    286.1     0.673
+12   128    64    100  0.8     25 |   23   18     5 |  9.252 +- 1.867 |  +0.110 +- 1.328 |     21        0    2/23    |    301.7     0.665
+13   512    64    100  1.2     25 |   18   18     0 |  9.239 +- 1.863 |  +0.326 +- 1.701 |     17        0    1/18    |    272.4     0.642
+14   512    64  99999  1.0   1000 |   18   18     0 |  9.211 +- 1.959 |  +0.298 +- 1.483 |     16        0    2/18    |    289.4     0.678
+15   512    64    100  0.8   1000 |   18   18     0 |  9.178 +- 1.989 |  +0.265 +- 1.552 |     17        0    1/18    |    274.5     0.648
+16   512    64  99999  1.0     25 |   18   18     0 |  9.139 +- 1.781 |  +0.226 +- 1.521 |     17        0    1/18    |    269.1     0.639
+17   128    32    100  1.0     25 |   18    8    10 |  9.089 +- 1.640 |  +0.176 +- 1.060 |     17        0    1/18    |    267.3     0.660
+18   128    32  99999  1.0     25 |   18    9     9 |  9.061 +- 1.571 |  +0.148 +- 1.024 |     16        0    2/18    |    248.8     0.632
+19   512    64    100  1.2   1000 |   18   18     0 |  9.044 +- 2.199 |  +0.131 +- 1.748 |     17        0    1/18    |    292.6     0.640
+20   512    32  99999  0.8   1000 |   18   18     0 |  9.033 +- 1.996 |  +0.120 +- 1.625 |     16        0    2/18    |    310.3     0.660
+21   128    64  99999  0.8     25 |   24   18     6 |  8.996 +- 2.129 |  -0.136 +- 1.719 |     21        0    3/24    |    291.1     0.649
+22   128    32    100  1.0   1000 |   18    9     9 |  8.989 +- 1.601 |  +0.076 +- 1.055 |     16        0    2/18    |    252.3     0.663
+23   512    64  99999  1.2   1000 |   18   18     0 |  8.961 +- 2.238 |  +0.048 +- 1.867 |     16        0    2/18    |    277.5     0.642
+24   512    32  99999  1.0     25 |   18   18     0 |  8.939 +- 1.840 |  +0.026 +- 1.205 |     17        0    1/18    |    272.7     0.659
+25   128    64    100  1.2     25 |   18   18     0 |  8.917 +- 1.686 |  +0.004 +- 1.321 |     17        0    1/18    |    292.1     0.662
+26   128    64    100  0.8   1000 |   23   18     5 |  8.896 +- 1.894 |  -0.222 +- 1.487 |     21        0    2/23    |    298.1     0.658
+27   128    64  99999  1.2     25 |   18   18     0 |  8.889 +- 1.941 |  -0.024 +- 1.469 |     17        0    1/18    |    290.0     0.657
+28   128    32    100  0.8   1000 |   18    4    14 |  8.861 +- 1.593 |  -0.052 +- 1.001 |     15        0    3/18    |    226.8     0.652
+29   128    32    100  1.2     25 |   18    9     9 |  8.844 +- 1.920 |  -0.069 +- 1.533 |     16        0    2/18    |    265.1     0.651
+30   512    32  99999  1.2     25 |   18   18     0 |  8.817 +- 1.887 |  -0.096 +- 1.396 |     15        0    3/18    |    288.2     0.660
+31   128    32  99999  0.8   1000 |   18    6    12 |  8.811 +- 1.645 |  -0.102 +- 1.102 |     16        0    2/18    |    223.2     0.661
+32   512    32    100  0.8   1000 |   18   18     0 |  8.789 +- 2.280 |  -0.124 +- 1.859 |     15        0    3/18    |    278.7     0.665
+33   512    32  99999  1.2   1000 |   18   18     0 |  8.789 +- 1.999 |  -0.124 +- 1.597 |     16        0    2/18    |    276.8     0.669
+34   128    32  99999  1.0   1000 |   27    9    18 |  8.774 +- 2.030 |  -0.078 +- 1.607 |     21        0    6/27    |    190.3     0.661
+35   512    64  99999  1.2     25 |   18   18     0 |  8.772 +- 2.207 |  -0.141 +- 1.847 |     16        0    2/18    |    274.7     0.637
+36   128    32    100  1.2   1000 |   18    9     9 |  8.772 +- 1.844 |  -0.141 +- 1.299 |     16        0    2/18    |    274.3     0.643
+37   512    32    100  1.0     25 |   19   18     1 |  8.753 +- 2.071 |  -0.160 +- 1.614 |     17        0    2/19    |    274.6     0.648
+38   512    32    100  1.2   1000 |   19   18     1 |  8.711 +- 2.217 |  -0.202 +- 1.818 |     15        0    4/19    |    309.6     0.670
+39   512    64    100  0.8     25 |   18   18     0 |  8.694 +- 1.988 |  -0.219 +- 1.820 |     16        0    2/18    |    281.3     0.656
+40   512    64  99999  0.8     25 |   18   18     0 |  8.672 +- 2.204 |  -0.241 +- 1.814 |     15        0    3/18    |    272.3     0.664
+41   512    32    100  0.8     25 |   20   18     2 |  8.590 +- 2.391 |  -0.322 +- 1.992 |     15        0    5/20    |    259.5     0.661
+42   512    64  99999  0.8   1000 |   18   18     0 |  8.561 +- 2.081 |  -0.352 +- 1.783 |     16        0    2/18    |    290.1     0.654
+43   128    32  99999  1.2   1000 |   27    9    18 |  8.537 +- 1.928 |  -0.315 +- 1.452 |     21        0    6/27    |    207.1     0.670
+44   512    32    100  1.2     25 |   19   18     1 |  8.468 +- 2.250 |  -0.444 +- 1.880 |     15        0    4/19    |    288.8     0.660
+45   128    32  99999  1.2     25 |   27    8    19 |  8.322 +- 1.924 |  -0.530 +- 1.637 |     22        0    5/27    |    202.0     0.656
+46   128    32    100  0.8     25 |   18    3    15 |  8.317 +- 1.912 |  -0.596 +- 1.460 |     14        0    4/18    |    227.2     0.666
+47   512    32  99999  0.8     25 |   20   18     2 |  8.015 +- 2.036 |  -0.897 +- 1.761 |     16        0    4/20    |    257.2     0.648
+48   128    32  99999  0.8     25 |   18    4    14 |  7.994 +- 1.950 |  -0.919 +- 1.516 |     15        0    3/18    |    227.3     0.626
+
+`centred` subtracts each task's own grid-wide mean before averaging, so it is
+the arm's offset from the grid in that task's units. `no-improve` counts runs
+whose best QED+SA-valid molecule did not beat the seed they started from.
+`earned` counts runs whose reported score came from a molecule the GENERATOR
+produced; `seed-win` runs that beat the reference only because the seed itself
+was resampled and re-docked higher. runs = earned + seed-win + no-improve. An
+arm with earned=0 measured its seeds, not the model (job 487250).
+`sim(top1)` is the mean ECFP4 similarity of the molecule actually reported;
+it is >= 0.60 by construction here, since similarity is in the filter.
+
+per task, over the 48 configuration(s) above:
+  target  mol | runs full short |    mean      sd | earned no-improve | pass/run sim(top1) | seed ok?
+-----------------------------------------------------------------------------------------------------
+   5ht1b    0 |  164  110    54 |   9.232   3.296 |    114   50/164   |     10.8     0.630 |       NO
+   5ht1b    1 |  150  108    42 |   9.575   0.636 |    150    0/150   |     60.1     0.642 |      yes
+     fa7    0 |  153  130    23 |   7.288   0.738 |    101   52/153   |      5.9     0.655 |       NO
+     fa7    1 |  144  137     7 |   7.517   0.234 |    144    0/144   |    172.0     0.629 |       NO
+   parp1    0 |  153  142    11 |  10.149   0.591 |    153    0/153   |    802.7     0.688 |      yes
+   parp1    1 |  160  108    52 |  10.404   0.474 |    160    0/160   |    581.7     0.674 |      yes
+
+mean over the 6 task(s) = 9.027   sd across tasks 1.327   pooled over runs 8.968
+Tasks dock on different scales, so the across-task sd is scale spread,
+not run-to-run noise. The per-task sd columns are the noise.
+
+CAVEAT -- 3 of 6 task(s) have a SEED THAT FAILS THE FILTER, so on those the fallback
+reports a molecule the filter would reject. A run that 'scored its seed' there
+did not score a valid answer. This travels with the number; do not drop it.
+  5ht1b [0]: seed fails qed_score
+  fa7 [0]: seed fails qed_score
+  fa7 [1]: seed fails qed_score
+
+per-axis marginals on the centred score (mean over every run at that level):
+  sigma                128: -0.001 +- 1.333 (n=485)   512: +0.001 +- 1.624 (n=439)
+  batch_size           32: -0.159 +- 1.495 (n=466)   64: +0.161 +- 1.444 (n=458)
+  distance_threshold   100: +0.054 +- 1.456 (n=451)   99999: -0.051 +- 1.498 (n=473)
+  temperature          0.8: -0.198 +- 1.579 (n=311)   1.0: +0.266 +- 1.236 (n=304)   1.2: -0.062 +- 1.555 (n=309)
+  bucket_size          25: -0.118 +- 1.543 (n=461)   1000: +0.117 +- 1.402 (n=463)
+
+########## 3. ANOVA, floor=seed (equivalent to the current rule) ##########
+floor=seed   735 full-budget runs scored, 189 short runs excluded as not comparable
+NOTE: the seed floor IS the lead metric as of 2026-12-21; it asks whether
+      the agent improved on its own starting molecule.
+factors: sigma, batch_size, distance_threshold, temperature, bucket_size
+
+WARNING: cells are unbalanced (3-18 runs per configuration). Sums of squares are not orthogonal and the
+         F statistics below are approximate. This is caused by dropping
+         short runs, so it is a consequence of the budget failure.
+
+term                                       df         SS         MS        F         p
+-------------------------------------------------------------------------------------
+task (block)                                5   1123.789    224.758   120.28    0.0000
+sigma                                       1      0.295      0.295     0.16    0.6910
+batch_size                                  1     17.580     17.580     9.41    0.0022   <-- significant at 0.05
+distance_threshold                          1      1.546      1.546     0.83    0.3634
+temperature                                 2      9.880      4.940     2.64    0.0718
+bucket_size                                 1      4.826      4.826     2.58    0.1085
+sigma x batch_size                          1     23.915     23.915    12.80    0.0004   <-- significant at 0.05
+sigma x distance_threshold                  1      1.528      1.528     0.82    0.3661
+sigma x temperature                         2     10.243      5.122     2.74    0.0652
+sigma x bucket_size                         1      0.034      0.034     0.02    0.8920
+batch_size x distance_threshold             1     -0.047     -0.047    -0.03    1.0000
+batch_size x temperature                    2      5.505      2.753     1.47    0.2299
+batch_size x bucket_size                    1      0.194      0.194     0.10    0.7476
+distance_threshold x temperature            2      0.249      0.125     0.07    0.9355
+distance_threshold x bucket_size            1      0.267      0.267     0.14    0.7055
+temperature x bucket_size                   2      0.766      0.383     0.20    0.8148
+sigma x batch_size x distance_threshold     1      1.474      1.474     0.79    0.3748
+sigma x batch_size x temperature            2      4.585      2.293     1.23    0.2938
+sigma x batch_size x bucket_size            1      2.428      2.428     1.30    0.2547
+sigma x distance_threshold x temperature    2      0.228      0.114     0.06    0.9409
+sigma x distance_threshold x bucket_size    1      0.030      0.030     0.02    0.8984
+sigma x temperature x bucket_size           2      1.649      0.824     0.44    0.6434
+batch_size x distance_threshold x temperature    2      1.062      0.531     0.28    0.7528
+batch_size x distance_threshold x bucket_size    1      0.024      0.024     0.01    0.9102
+batch_size x temperature x bucket_size      2      2.584      1.292     0.69    0.5012
+distance_threshold x temperature x bucket_size    2      0.199      0.099     0.05    0.9482
+sigma x batch_size x distance_threshold x temperature    2      1.320      0.660     0.35    0.7026
+sigma x batch_size x distance_threshold x bucket_size    1      0.859      0.859     0.46    0.4981
+sigma x batch_size x temperature x bucket_size    2      2.584      1.292     0.69    0.5012
+sigma x distance_threshold x temperature x bucket_size    2      0.013      0.006     0.00    0.9965
+batch_size x distance_threshold x temperature x bucket_size    2      1.850      0.925     0.49    0.6098
+sigma x batch_size x distance_threshold x temperature x bucket_size    2      6.266      3.133     1.68    0.1878
+residual                                  682   1274.352      1.869
+
+grand mean 8.968 over 735 runs in 6 blocks; residual sd 1.367
+
+marginal means by axis level, and the fallback share behind each.
+A level's mean is taken over every run at that level, so it is only as
+balanced as the cell counts above; `short` counts runs excluded for budget.
+  axis                      level   runs  short     mean      sd     fallback
+  sigma                       128    303    182    8.944   1.716    23/303 ( 8%)
+  sigma                       512    432      7    8.985   1.935    44/432 (10%)
+  batch_size                   32    303    163    8.783   1.815    37/303 (12%)
+  batch_size                   64    432     26    9.098   1.859    30/432 ( 7%)
+  distance_threshold          100    366     85    9.014   1.831    32/366 ( 9%)
+  distance_threshold        99999    369    104    8.922   1.863    35/369 ( 9%)
+  temperature                 0.8    233     78    8.909   1.935    23/233 (10%)
+  temperature                 1.0    251     53    9.127   1.729    19/251 ( 8%)
+  temperature                 1.2    251     58    8.864   1.872    25/251 (10%)
+  bucket_size                  25    365     96    8.887   1.862    35/365 (10%)
+  bucket_size                1000    370     93    9.049   1.830    32/370 ( 9%)

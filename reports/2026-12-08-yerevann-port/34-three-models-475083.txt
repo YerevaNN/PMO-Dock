@@ -1,0 +1,22 @@
+machine: slurm  (profile: reinvent4/slurm/machines/slurm.env)
+paths:   project=/home/gsimonyan/PMO-Dock scratch=/mnt/weka/gsimonyan
+python:  oracle=/mnt/weka/gsimonyan/envs/vina-oracle/bin/python
+         agent=/mnt/weka/gsimonyan/envs/reinvent4/bin/python
+189 truncated runs
+
+128/32/* (the starved corner): 156 runs, 9 shard(s) of 18
+  model                    median run    longest run    GPU-hours  shards <= 10h
+  linear (optimistic)             9.8           64.6          342         0 of 9
+  power law                      18.6        4,687.2       10,523         0 of 9
+  log model                     129.6 22,225,822,963,342,032.0 22,225,827,066,652,624         0 of 9
+
+everything else (128/64 and 512/32): 33 runs, 2 shard(s) of 18
+  model                    median run    longest run    GPU-hours  shards <= 10h
+  linear (optimistic)             3.0            5.2           10         2 of 2
+  power law                       3.0           11.9           22         1 of 2
+  log model                       3.8           29.5           52         0 of 2
+
+DOES THE ORDERING SURVIVE ALL THREE MODELS?
+  linear (optimistic)    128/32 median        9.8 h   vs rest     3.0 h   ratio x3
+  power law              128/32 median       18.6 h   vs rest     3.0 h   ratio x6
+  log model              128/32 median      129.6 h   vs rest     3.8 h   ratio x34

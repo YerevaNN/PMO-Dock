@@ -1,0 +1,45 @@
+machine: slurm  (profile: reinvent4/slurm/machines/slurm.env)
+paths:   project=/home/gsimonyan/PMO-Dock scratch=/mnt/weka/gsimonyan
+python:  oracle=/mnt/weka/gsimonyan/envs/vina-oracle/bin/python
+         agent=/mnt/weka/gsimonyan/envs/reinvent4/bin/python
+
+========================================================================================================
+PHASE 2 SPEC TEST (job 428512)
+========================================================================================================
+task/seed              |      top-10 BY MARGIN      |     top-10 BY DOCKING      |    population   
+                       |     dock     anti   margin |     dock     anti   margin |  dock med >=floor
+--------------------------------------------------------------------------------------------------------
+6nzp_4l00 seed-0       |    10.19     7.35     2.84 |    11.75     9.49     2.26 |      8.50      68
+6nzp_4l00 seed-1       |    10.71     7.70     3.01 |    12.03     9.80     2.23 |      8.50      74
+6nzp_4l00 seed-2       |    10.80     7.71     3.09 |    11.82     9.35     2.47 |      8.40      56
+6nzp_5khw seed-0       |     9.95     7.84     2.11 |    11.78    10.42     1.36 |      8.50      72
+6nzp_5khw seed-1       |     9.78     7.67     2.11 |    11.66    11.00     0.66 |      8.50      66
+6nzp_5khw seed-2       |    10.46     8.26     2.20 |    11.74    10.33     1.41 |      8.50      51
+6nzp_7uyw seed-0       |    10.82     8.74     2.08 |    11.89    10.40     1.49 |      8.50      72
+6nzp_7uyw seed-1       |    10.69     8.58     2.11 |    11.84    10.71     1.13 |      8.50      77
+6nzp_7uyw seed-2       |    10.94     8.70     2.24 |    12.00    10.28     1.72 |      8.40      66
+--------------------------------------------------------------------------------------------------------
+MEAN over 9 runs       |    10.48     8.06     2.42 |    11.83    10.20     1.64 |      8.48      67
+
+the molecules the METRIC picks dock 1.35 kcal/mol WORSE at 6nzp than the run's ten best binders,
+and the task's own floor is 10.67: the margin set averages 10.48, the docking set 11.83.
+scoring the ten best BINDERS instead would report 1.637 against the reported 2.421.
+
+========================================================================================================
+PHASE 2 SPEC VALIDATION (job 428511)
+========================================================================================================
+task/seed              |      top-10 BY MARGIN      |     top-10 BY DOCKING      |    population   
+                       |     dock     anti   margin |     dock     anti   margin |  dock med >=floor
+--------------------------------------------------------------------------------------------------------
+6nzp_5ut5 seed-0       |    10.54     8.01     2.53 |    11.88    10.56     1.32 |      8.40      69
+6nzp_5ut5 seed-1       |    10.75     8.13     2.62 |    11.73    10.32     1.41 |      8.50      69
+6nzp_5ut5 seed-2       |    10.32     7.81     2.51 |    12.13    10.98     1.15 |      8.50      65
+6nzp_7uyt seed-0       |    10.51     8.49     2.02 |    11.86    11.45     0.41 |      8.40      68
+6nzp_7uyt seed-1       |    10.79     9.09     1.70 |    11.65    10.79     0.86 |      8.40      64
+6nzp_7uyt seed-2       |    10.71     9.05     1.66 |    11.94    10.88     1.06 |      8.40      69
+--------------------------------------------------------------------------------------------------------
+MEAN over 6 runs       |    10.60     8.43     2.17 |    11.87    10.83     1.04 |      8.43      67
+
+the molecules the METRIC picks dock 1.26 kcal/mol WORSE at 6nzp than the run's ten best binders,
+and the task's own floor is 10.67: the margin set averages 10.60, the docking set 11.87.
+scoring the ten best BINDERS instead would report 1.035 against the reported 2.173.

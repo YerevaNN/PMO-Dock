@@ -1,0 +1,112 @@
+machine: slurm  (profile: reinvent4/slurm/machines/slurm.env)
+paths:   project=/home/gsimonyan/PMO-Dock scratch=/mnt/weka/gsimonyan
+python:  oracle=/mnt/weka/gsimonyan/envs/vina-oracle/bin/python
+         agent=/mnt/weka/gsimonyan/envs/reinvent4/bin/python
+==============================================================================
+VALIDATION grid (3 roots)
+==============================================================================
+runs scanned: 450    runs the metric calls IMPROVED: 37
+
+  target  mol  seed |  reported  ref seed   delta |  molecule is the SEED?    sim
+--------------------------------------------------------------------------------------
+   parp1    0     0 |     7.400     7.300  +0.100 |   YES -- re-dock noise  1.000
+   parp1    0     0 |     7.400     7.300  +0.100 |   YES -- re-dock noise  1.000
+   parp1    0     1 |     7.400     7.300  +0.100 |   YES -- re-dock noise  1.000
+   parp1    0     1 |     7.400     7.300  +0.100 |   YES -- re-dock noise  1.000
+   parp1    0     1 |     7.400     7.300  +0.100 |   YES -- re-dock noise  1.000
+   parp1    0     2 |     7.400     7.300  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     8.100     7.800  +0.300 |   YES -- re-dock noise  1.000
+   parp1    1     0 |     8.100     7.800  +0.300 |   YES -- re-dock noise  1.000
+   parp1    1     1 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     1 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     1 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     1 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     1 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     1 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     1 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     1 |     8.100     7.800  +0.300 |   YES -- re-dock noise  1.000
+   parp1    1     1 |     8.100     7.800  +0.300 |   YES -- re-dock noise  1.000
+   parp1    1     1 |     8.200     7.800  +0.400 |   YES -- re-dock noise  1.000
+   parp1    1     2 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     2 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     2 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     2 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     2 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     2 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     2 |     7.900     7.800  +0.100 |   YES -- re-dock noise  1.000
+   parp1    1     2 |     8.100     7.800  +0.300 |   YES -- re-dock noise  1.000
+   parp1    1     2 |     8.100     7.800  +0.300 |   YES -- re-dock noise  1.000
+
+of 37 improvements, 37 are the SEED re-docking above its stored reference score,
+and 0 are a molecule the RNN generated.
+
+==============================================================================
+TEST phase 2 root 436089
+==============================================================================
+runs scanned: 27    runs the metric calls IMPROVED: 3
+
+  target  mol  seed |  reported  ref seed   delta |  molecule is the SEED?    sim
+--------------------------------------------------------------------------------------
+    jak2    1     0 |     8.300     8.000  +0.300 |   YES -- re-dock noise  1.000
+    jak2    1     1 |     8.500     8.000  +0.500 |   YES -- re-dock noise  1.000
+    jak2    1     2 |     8.200     8.000  +0.200 |   YES -- re-dock noise  1.000
+
+of 3 improvements, 3 are the SEED re-docking above its stored reference score,
+and 0 are a molecule the RNN generated.
+
+==============================================================================
+TEST phase 2 root 442598
+==============================================================================
+runs scanned: 27    runs the metric calls IMPROVED: 2
+
+  target  mol  seed |  reported  ref seed   delta |  molecule is the SEED?    sim
+--------------------------------------------------------------------------------------
+    jak2    0     0 |     7.800     7.700  +0.100 |   YES -- re-dock noise  1.000
+    jak2    1     1 |     8.500     8.000  +0.500 |   YES -- re-dock noise  1.000
+
+of 2 improvements, 2 are the SEED re-docking above its stored reference score,
+and 0 are a molecule the RNN generated.
+
+==============================================================================
+CONFIGURATION CENSUS under the validation roots
+==============================================================================
+24 distinct (sigma, batch_size, bucket_size) keys:
+  (128, 16, 1000)                18 runs
+  (128, 16, 25)                  18 runs
+  (128, 32, 1000)                36 runs
+  (128, 32, 25)                  18 runs
+  (128, 64, 1000)                18 runs
+  (128, 64, 25)                  18 runs
+  (128, 8, 1000)                 18 runs
+  (128, 8, 25)                   18 runs
+  (256, 16, 1000)                18 runs
+  (256, 16, 25)                  18 runs
+  (256, 32, 1000)                18 runs
+  (256, 32, 25)                  18 runs
+  (256, 64, 1000)                18 runs
+  (256, 64, 25)                  18 runs
+  (256, 8, 1000)                 18 runs
+  (256, 8, 25)                   18 runs
+  (512, 16, 1000)                18 runs
+  (512, 16, 25)                  18 runs
+  (512, 32, 1000)                18 runs
+  (512, 32, 25)                  18 runs
+  (512, 64, 1000)                18 runs
+  (512, 64, 25)                  18 runs
+  (512, 8, 1000)                 18 runs
+  (512, 8, 25)                   18 runs
+
+job 471713 scored 432 runs under 24 configurations. Any key beyond those 24,
+or any run without a config.json, is why this scan saw more.
+
+exit=0

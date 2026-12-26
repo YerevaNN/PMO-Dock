@@ -1,10 +1,15 @@
 #!/bin/bash
 # PHASE 2 (test / leaderboard) -- spec: the THREE HELD-OUT antitarget pairs x seeds 0-2
 # x 3000 calls = 9 runs, 27,000 calls. The most expensive thing in the benchmark.
-#   sbatch --array=2-4%2 reinvent4/slurm/phase2_spec.slurm
-# The %2 is REQUIRED, not cosmetic: each task now takes 64 CPUs (see --cpus-per-task), and
-# three at once would be 192 against the QOS cap of 128. Without the throttle SLURM queues
-# the third anyway, but %2 makes the two-wave shape explicit rather than emergent.
+#   sbatch --array=2-4 reinvent4/slurm/phase2_spec.slurm          # on yerevann-cluster
+#   sbatch --array=2-4%2 reinvent4/slurm/phase2_spec.slurm         # on arubani
+# THE THROTTLE IS MACHINE-SPECIFIC. On `arubani` the %2 is required: each task takes 64
+# CPUs and three at once would be 192 against that machine's QOS cap of cpu=128. On
+# `yerevann-cluster` there is no CPU cap on the `researcher` QOS at all -- the binding
+# limit is gres/gpu=14 -- and the `research` partition holds 8 nodes of 224 cores with
+# roughly 1100 idle, so all three tasks fit in one wave and the throttle only lengthens
+# the run. Checked 2026-12-09 with `sacctmgr show qos` and `sinfo -p research -o '%n %C'`;
+# re-check it rather than trusting this line on a machine you have not looked at.
 # One array task per antitarget pair. A pair can be re-run alone:
 #   sbatch --array=3 reinvent4/slurm/phase2_spec.slurm            # 6nzp_4l00
 #   sbatch --array=3 reinvent4/slurm/phase2_spec.slurm --seeds 1  # just seed 1 of it
@@ -62,8 +67,8 @@
 #   24 cores      14.11 h            5                    14.1 h      42.3
 #   64 cores       5.77 h            2                    11.5 h      17.3
 #
-# 2.4x fewer GPU-hours AND less wall-clock. The cost is that only two tasks fit the QOS
-# cap at once, so SUBMIT WITH `--array=2-4%2` -- see the usage line at the top.
+# 2.4x fewer GPU-hours AND less wall-clock. On arubani the cost is that only two tasks fit
+# the QOS cap at once; on yerevann-cluster all three do -- see the usage lines at the top.
 #
 # Caveat, stated because it weakens the number: core count and load shape were raised
 # together (clients 2->6), so this measures a SHAPE, not core count in isolation. The hit
@@ -129,10 +134,14 @@ source "$PROJECT_ROOT/reinvent4/slurm/_phase2_common.sh"
 p2_setup_env
 # PAIR is "6nzp_<antitarget>"; the split is keyed on the antitarget alone.
 p2_assert_test_task spec --antitarget "${PAIR#6nzp_}"
-# BEST_HPARAMS.md: REINVENT4 / Spec -> sigma=128, batch_size=32, bucket_size=25, reward
+# BEST_HPARAMS.md: REINVENT4 / Spec -> sigma=128, batch_size=32, bucket_size=3000, reward
 # geam -- INHERITED from hit, not validated (07-validation-to-leaderboard.md, Decision 1).
 # The assertion pins what the leaderboard row claims; it does not endorse the inheritance.
-p2_assert_frozen_config "$CONFIG" 128 32 25
+# CORRECTED 2026-12-09, same stale value as phase2_hit.slurm: spec.json has held 3000
+# since 2026-12-05. Since 2026-12-09 the inheritance is weaker still -- the 360-run hit
+# sweep found no axis significant, so spec inherits hit's DEFAULT, not a selection. See
+# reports/2026-12-08-yerevann-port/07-hit-sweep-at-ten-seeds.md.
+p2_assert_frozen_config "$CONFIG" 128 32 3000
 p2_start_oracle 5300
 echo "runner:  $PAIR  seeds [$SEEDS]  budget $BUDGET  max_workers $MAX_WORKERS"
 echo

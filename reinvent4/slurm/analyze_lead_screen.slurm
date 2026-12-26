@@ -33,14 +33,35 @@ set +e +o pipefail
 cd "$PROJECT_ROOT"
 export PYTHONPATH="$PROJECT_ROOT:$PROJECT_ROOT/reinvent4/plugins:${PYTHONPATH:-}"
 
-(( $# )) || { echo "usage: sbatch $0 <screen job id> [more ids...]" >&2; exit 2; }
 BUDGET="${BUDGET:-1000}"
 
-roots=()
-for job in "$@"; do
-  roots+=("$SCRATCH_ROOT/results/sweeps/lead-$job/shard-*")
-done
-echo "pooling ${#roots[@]} submission(s): $*"
+# ROOTS overrides the sweep-directory convention, for result trees that are not sweeps --
+# the Reinvent-RNN lead pilot writes under results/pilots/, not results/sweeps/. Scoring
+# it with the same tool rather than a one-off keeps the lead score in one place.
+#   ROOTS="$SCRATCH/results/pilots/lead-rnn-427588" sbatch .../analyze_lead_screen.slurm
+if [[ -n "${ROOTS:-}" ]]; then
+  read -r -a roots <<< "$ROOTS"
+  echo "scoring ${#roots[@]} explicit root(s): $ROOTS"
+else
+  (( $# )) || { echo "usage: sbatch $0 <screen job id> [more ids...]   (or set ROOTS=)" >&2; exit 2; }
+  roots=()
+  for job in "$@"; do
+    # Two tree shapes. Submissions before 2026-12-10 wrote `lead-<jobid>`; since the
+    # launcher gained a GENERATOR axis they are `lead-<generator>-<jobid>`, so that an
+    # RNN sweep and a Mol2Mol sweep cannot be pooled into one table by accident. Match
+    # both, and resolve here rather than inside the tool so that a job id that names no
+    # tree at all is caught before any scoring starts.
+    hit=0
+    for cand in "$SCRATCH_ROOT/results/sweeps/lead-$job" \
+                "$SCRATCH_ROOT"/results/sweeps/lead-*-"$job"; do
+      [[ -d "$cand" ]] || continue
+      roots+=("$cand/shard-*")
+      hit=1
+    done
+    (( hit )) || { echo "FAIL: no sweep tree for job $job under $SCRATCH_ROOT/results/sweeps" >&2; exit 2; }
+  done
+  echo "pooling ${#roots[@]} submission(s): $*"
+fi
 
 "$REINVENT_PY" reinvent4/tools/analyze_lead_screen.py \
   --roots "${roots[@]}" \

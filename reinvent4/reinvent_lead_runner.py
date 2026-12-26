@@ -14,6 +14,14 @@ Two generators:
   The seed SMILES is written to
   ``seed.smi`` and resampled every RL step (``learning.py`` holds ``input_smilies`` fixed),
   so one seed yields ``batch_size`` analogues per step.
+* ``--generator reinvent`` -- the de-novo RNN, i.e. the SAME model the hit and spec
+  rows use. Nothing is fed to the model; the lead enters only through ``inception``'s
+  experience-replay memory, and the similarity constraint is carried entirely by the
+  reward. This exists so the leaderboard can offer one REINVENT4 entry that is the same
+  algorithm on all three task families, as every other method in the benchmark is -- see
+  reports/2026-12-08-yerevann-port/06-reinvent-rnn-lead-pilot.md. It is expected to be
+  WORSE than Mol2Mol here; the question is whether it clears the constraint at all.
+
 * ``--generator libinvent`` -- R-group decoration. The seed's Bemis-Murcko scaffold with
   attachment points is written to ``scaffold.smi``; the shared core makes the similarity
   constraint structural.
@@ -46,8 +54,14 @@ from rdkit import Chem  # noqa: E402
 from rdkit.Chem.Scaffolds.MurckoScaffold import GetScaffoldForMol  # noqa: E402
 
 from benchmark.actives_loader import lead_seed_smiles  # noqa: E402
+from reinvent4.inception_seed import (  # noqa: E402
+    SEED_OMITTED,
+    inception_seed_for,
+)
+from reinvent4.m2m_seed import SEED_AS_IS, m2m_seed_for  # noqa: E402
 from benchmark.experiment_utils import get_job_dir, get_log_dir  # noqa: E402
 from reinvent4.runner_common import (  # noqa: E402
+    MAX_STEPS_SLACK,
     SEEDED_MAX_STEPS_SLACK,
     apply_warmup_stage,
     check_budget_spent,
@@ -71,6 +85,28 @@ M2M_PRIOR_CUTOFF = 0.5
 def m2m_prior_for(sim_thr: float) -> str:
     """Mol2Mol prior matching a similarity floor."""
     return M2M_HIGH_PRIOR if sim_thr >= M2M_PRIOR_CUTOFF else M2M_MEDIUM_PRIOR
+
+
+def prior_path(prior_file: str) -> str:
+    """Absolute path of a REINVENT prior named the way a config names it.
+
+    REINVENT4 resolves ``.reinvent`` / ``.m2m_high`` through its own ``prior_registry``,
+    and the mapping is not the obvious one: ``.m2m_high`` is
+    ``mol2mol_high_similarity.prior``, not ``m2m_high.prior``. This function used to
+    strip the dot and append ``.prior``, which happens to be correct for ``.reinvent`` --
+    the only key it was ever called with -- and wrong for all six Mol2Mol keys. Reading
+    the registry means our pre-run checks load exactly the checkpoint the run will load.
+    """
+    if not prior_file.startswith("."):
+        return prior_file
+    from reinvent.utils.prior_registry import prior_registry
+
+    try:
+        return str(prior_registry[prior_file])
+    except KeyError:
+        raise SystemExit(
+            f"unknown prior key {prior_file!r}; REINVENT4 knows {sorted(prior_registry)}"
+        ) from None
 
 
 def scaffold_with_attachment_points(smiles: str) -> str:
@@ -119,7 +155,16 @@ def scaffold_with_attachment_points(smiles: str) -> str:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config_file", required=True, type=str)
-    parser.add_argument("--generator", choices=["mol2mol", "libinvent"], default="mol2mol")
+    parser.add_argument(
+        "--generator",
+        choices=["mol2mol", "libinvent", "reinvent"],
+        default="mol2mol",
+        help=(
+            "mol2mol/libinvent are SEEDED -- the lead enters through the model's input. "
+            "reinvent is the de-novo RNN: the lead reaches it only through inception's "
+            "replay memory, and the similarity constraint is carried by the reward alone."
+        ),
+    )
     parser.add_argument("--oracle_name", nargs="+", required=True, type=str)
     parser.add_argument("--start_mol_idx", nargs="+", required=True, type=int)
     parser.add_argument("--seeds", nargs="+", required=True, type=int)
@@ -143,6 +188,20 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--n_gpus", type=int, default=None)
     parser.add_argument("--max_workers", type=int, default=15)
     parser.add_argument("--search_range", type=int, nargs=2, default=None)
+    parser.add_argument(
+        "--max_steps_slack",
+        type=int,
+        default=None,
+        help=(
+            "Override the sampled-batches-per-budget-batch ceiling that bounds "
+            "max_steps. Default: MAX_STEPS_SLACK for the de-novo RNN, "
+            "SEEDED_MAX_STEPS_SLACK for the seeded generators. Raise it only to redo "
+            "runs that the ceiling TRUNCATED -- a run that reaches its budget is "
+            "budget-limited either way, so the ceiling does not change its result; a "
+            "run that does not is not comparable with one that does. SLURM walltime is "
+            "then the only runaway guard, so pair this with an explicit --time."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -218,26 +277,117 @@ def main() -> None:
                         seed_dir = os.path.join(oracle_dir, f"seed-{seed}")
                         os.makedirs(seed_dir, exist_ok=True)
 
-                        if args.generator == "mol2mol":
-                            smiles_name = "seed.smi"
-                            seed_input = lead
-                        else:
+                        cfg = copy.deepcopy(config)
+                        if args.generator == "libinvent":
                             smiles_name = "scaffold.smi"
                             seed_input = scaffold_with_attachment_points(lead)
+                        elif args.generator == "mol2mol":
+                            # The prior is resolved FIRST because the seed has to be
+                            # checked against that vocabulary. Mol2Mol resamples this file
+                            # every RL step, and its encoder DELETES a token it does not
+                            # know rather than raising -- so a lead it cannot spell yields
+                            # a full-length, entirely normal-looking run around a molecule
+                            # with an atom missing. See reinvent4/m2m_seed.py for the rule
+                            # and the measurements behind it (jobs 449667, 449672, 451725).
+                            prior = args.m2m_prior or m2m_prior_for(sim_thr)
+                            cfg["parameters"]["prior_file"] = prior
+                            cfg["parameters"]["agent_file"] = prior
+                            smiles_name = "seed.smi"
+                            m2m_record = m2m_seed_for(lead, prior_path(prior), sim_thr)
+                            seed_input = m2m_record["seeded_with"]
+                            if m2m_record["disposition"] != SEED_AS_IS:
+                                logging.warning(
+                                    "%s mol %d: Mol2Mol's vocabulary lacks %s; seeding the "
+                                    "model with the %s form instead, Tanimoto %.4f to the "
+                                    "real lead. The reward, the similarity gate and the "
+                                    "metric all still score against the real lead.",
+                                    oracle,
+                                    start_mol_idx,
+                                    m2m_record["missing_tokens"],
+                                    m2m_record["disposition"],
+                                    m2m_record["similarity_to_lead"],
+                                )
+                            # Self-describing run directory, as inception_seed.json is for
+                            # the RNN: no analysis can later assume a run was seeded with
+                            # the lead itself when it was seeded with a substitute.
+                            with open(
+                                os.path.join(seed_dir, "m2m_seed.json"), "w", encoding="utf-8"
+                            ) as fh:
+                                json.dump(m2m_record, fh, indent=2)
+                        else:
+                            # Reinvent never reads this file as model input -- the lead is
+                            # handed to inception below -- but it is written either way so
+                            # that every run directory records the lead it was given.
+                            smiles_name = "seed.smi"
+                            seed_input = lead
                         smiles_path = os.path.join(seed_dir, smiles_name)
                         with open(smiles_path, "w", encoding="utf-8") as fh:
                             fh.write(seed_input + "\n")
 
-                        cfg = copy.deepcopy(config)
-                        if args.generator == "mol2mol":
-                            prior = args.m2m_prior or m2m_prior_for(sim_thr)
-                            cfg["parameters"]["prior_file"] = prior
-                            cfg["parameters"]["agent_file"] = prior
                         cfg["device"] = round_robin_device(device_counter, n_gpus)
                         device_counter += 1
                         cfg["tb_logdir"] = os.path.join(seed_dir, "tb")
                         cfg["parameters"]["summary_csv_prefix"] = os.path.join(seed_dir, "summary")
-                        cfg["parameters"]["smiles_file"] = smiles_path
+                        if args.generator == "reinvent":
+                            # De novo: the RNN takes no seed as INPUT. The lead reaches it
+                            # only through inception's experience-replay memory, which
+                            # run_staged_learning.py:290 honours for the Reinvent model
+                            # and ignores for every other one. It must NOT go to
+                            # `parameters.smiles_file`: the Reinvent parameters section
+                            # does not declare that key and the config is extra="forbid".
+                            #
+                            # The prior's 34-token vocabulary cannot spell every lead, and
+                            # inception.py:129 RAISES rather than skipping one it cannot
+                            # tokenize -- so this choice decides whether the run starts at
+                            # all. See reinvent4/inception_seed.py for the rule and the
+                            # measurements behind it (job 435135).
+                            seed_smiles, disposition, missing = inception_seed_for(
+                                lead, prior_path(cfg["parameters"]["prior_file"])
+                            )
+                            # Self-describing run directory: whatever happened to the
+                            # inception seed is recorded beside the config, so no analysis
+                            # can later assume a run was seeded when it was not.
+                            with open(
+                                os.path.join(seed_dir, "inception_seed.json"),
+                                "w",
+                                encoding="utf-8",
+                            ) as fh:
+                                json.dump(
+                                    {
+                                        "lead": lead,
+                                        "disposition": disposition,
+                                        "missing_tokens": missing,
+                                        "seeded_with": seed_smiles,
+                                    },
+                                    fh,
+                                    indent=2,
+                                )
+                            if disposition == SEED_OMITTED:
+                                # Run without inception rather than crash or neutralise.
+                                # `purge_memories` is irrelevant here; the key is simply
+                                # absent, which REINVENT4 treats as "no replay memory".
+                                logging.warning(
+                                    "%s mol %d: lead needs tokens %s that the prior lacks "
+                                    "and stereo-stripping does not fix; running WITHOUT "
+                                    "inception seeding",
+                                    oracle,
+                                    start_mol_idx,
+                                    missing,
+                                )
+                                cfg.pop("inception", None)
+                            else:
+                                inception_path = os.path.join(
+                                    seed_dir, "inception_seed.smi"
+                                )
+                                with open(
+                                    inception_path, "w", encoding="utf-8"
+                                ) as fh:
+                                    fh.write(seed_smiles + "\n")
+                                cfg.setdefault("inception", {})[
+                                    "smiles_file"
+                                ] = inception_path
+                        else:
+                            cfg["parameters"]["smiles_file"] = smiles_path
                         cfg["stage"][-1]["chkpt_file"] = os.path.join(seed_dir, "agent.chkpt")
 
                         params = pmodock_params(cfg)
@@ -251,10 +401,20 @@ def main() -> None:
                         params["sim_thr"] = sim_thr
                         if not args.hparam_config:
                             params["reward_type"] = args.reward_type
-                        # Both lead generators are seeded, so the de-novo step slack
-                        # binds long before the budget does -- see SEEDED_MAX_STEPS_SLACK.
+                        # The seeded generators revisit their own analogues constantly,
+                        # so the de-novo step slack binds long before the budget does --
+                        # see SEEDED_MAX_STEPS_SLACK. The Reinvent RNN is de novo and
+                        # takes the default the hit sweep measured.
                         set_budget(
-                            cfg, args.max_oracle_calls, steps_slack=SEEDED_MAX_STEPS_SLACK
+                            cfg,
+                            args.max_oracle_calls,
+                            steps_slack=(
+                                args.max_steps_slack
+                                if args.max_steps_slack is not None
+                                else MAX_STEPS_SLACK
+                                if args.generator == "reinvent"
+                                else SEEDED_MAX_STEPS_SLACK
+                            ),
                         )
                         # AFTER set_budget, which assumes the last stage is the scoring
                         # one. Always called, enabled or not: it also strips the reserved

@@ -119,13 +119,20 @@ def test_check_budget_spent_complains_about_a_missing_history():
     assert "missing" in (check_budget_spent("/nonexistent/history.csv", 1000) or "")
 
 
-def test_lead_runner_asks_for_the_seeded_slack():
-    """The constant exists only if the lead runner actually passes it."""
+def test_lead_runner_asks_for_both_slacks_and_checks_the_budget():
+    """The constants exist only if the lead runner actually passes them.
+
+    Both, since 2026-12-08: `--generator reinvent` is de novo and takes the default
+    slack, while mol2mol and libinvent are seeded and take the larger one. This is a
+    source grep and cannot tell which generator gets which -- test_lead_reinvent_
+    generator.py drives the runner and asserts the resulting `max_steps` for each.
+    """
     path = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "reinvent_lead_runner.py",
     )
     with open(path, encoding="utf-8") as fh:
         source = fh.read()
-    assert "steps_slack=SEEDED_MAX_STEPS_SLACK" in source
+    assert "SEEDED_MAX_STEPS_SLACK" in source
+    assert "MAX_STEPS_SLACK" in source
     assert "check_budget_spent" in source

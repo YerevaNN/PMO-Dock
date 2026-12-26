@@ -35,8 +35,12 @@
 # WHY THOSE NUMBERS.
 #   --array=0-7    8 grid points, one per array task. COMBOS_PER_TASK=1 keeps each task
 #                  to 1 combo x 6 validation tasks x 3 seeds = 18 runs = 18,000 calls.
-#   %4             FORCED, not cosmetic: 8 x 32 CPUs is 256 against the QOS cap of 128.
-#                  Four abreast is exactly the cap, in two waves.
+#   %4             Sized against a 128-CPU per-user cap. CORRECTED 2026-12-16: the
+#                  `researcher` QOS on yerevann-cluster has no per-user CPU cap --
+#                  MaxTRESPU is `gres/gpu=14` and MaxTRESPJ is `cpu=896,gres/gpu=32`.
+#                  The binding limit is 14 GPUs, i.e. 14 concurrent single-GPU shards,
+#                  so %7 and above are legal here. Verified with
+#                  `sacctmgr show qos researcher format=MaxTRESPU,MaxTRESPJ`.
 #   --time=20:00:00  Job 500416 measured 0.344 calls/s aggregate for 6 concurrent runs on
 #                  32 CPUs. This shape runs 9 (the VRAM cap below). Taking the measured
 #                  aggregate WITHOUT assuming it scales with workers -- the pessimistic
@@ -48,6 +52,38 @@
 # This walltime is sized from a SATURATED baseline. Both screened mechanisms exist to cut
 # duplication, so the gated and warmed arms should come in faster -- the estimate is an
 # upper bound for them and a fair one only for exp-0.
+# RNN USE (the lead validation grid, lead/rnn_hparams.yaml) -- added 2026-12-10.
+# The user's directive is that lead gets the same validation -> test logic as hit and
+# spec, with the SAME de-novo RNN that produces those two rows. Submit it with:
+#
+#   # 1. the screen: the pilot's corner, all 6 validation tasks, all 3 seeds
+#   CONFIG=reinvent4/configs/lead_reinvent.json GRID=lead/rnn_hparams.yaml \
+#     GENERATOR=reinvent COMBOS_PER_TASK=1 \
+#     sbatch --array=2-2 --job-name=rv4_lead_rnn_screen \
+#     reinvent4/slurm/lead_sweep_array.slurm
+#
+#   # 2. the grid, once the screen has given a measured s/call for THIS generator
+#   CONFIG=reinvent4/configs/lead_reinvent.json GRID=lead/rnn_hparams.yaml \
+#     GENERATOR=reinvent COMBOS_PER_TASK=1 \
+#     sbatch --array=0-11%7 --job-name=rv4_lead_rnn_sweep \
+#     reinvent4/slurm/lead_sweep_array.slurm
+#
+# --array=2-2 for the screen is not arbitrary: index 2 is sigma=128, batch_size=32, the
+# frozen hit/spec configuration and the one the RNN pilot (job 427588) ran, so the screen
+# is directly comparable to a run whose numbers already exist.
+#
+# %7 holds the array at 7 concurrent GPUs. On THIS machine the binding limit is the
+# `researcher` QOS at gres/gpu=14, not CPUs -- there is no per-user CPU cap here, which
+# is an arubani-era belief that several comments below still carry. Two such arrays can
+# run abreast; one alone could take %14, but the spec grid showed %7 is enough to keep
+# the queue moving for other users.
+#
+# WHAT THE RNN DOES DIFFERENTLY, and why the resource numbers below do not transfer
+# unchanged: it is de novo, so it never resamples a seed and its duplication rate is the
+# hit sweep's, not Mol2Mol's. The s/call pathology documented below -- 0.33 s/call rising
+# to 2.08 s/call as the analogue space saturates -- is a Mol2Mol effect and should NOT be
+# assumed here. That is exactly why step 1 is a screen and not a guess.
+#
 #SBATCH --job-name=rv4_lead_sweep
 #SBATCH --partition=research
 #SBATCH --nodes=1
@@ -106,6 +142,28 @@ set -euo pipefail
 CONFIG="${CONFIG:-reinvent4/configs/lead_m2m.json}"
 GRID="${GRID:-lead/hparams.yaml}"
 BUDGET="${BUDGET:-1000}"
+# GENERATOR -- added 2026-12-10. This launcher was Mol2Mol-only; the RNN lead validation
+# grid reuses it rather than forking a copy, because the split guard below is
+# safety-critical and a second copy of it would be free to drift. The three env vars move
+# together and MUST be consistent -- see the RNN USE block in the header.
+GENERATOR="${GENERATOR:-mol2mol}"
+case "$GENERATOR" in
+  mol2mol|reinvent|libinvent) ;;
+  *) echo "FAIL: GENERATOR must be mol2mol, reinvent or libinvent, not '$GENERATOR'" >&2
+     exit 2 ;;
+esac
+# A Mol2Mol config with the RNN grid, or the reverse, would run happily and silently
+# measure nothing: lead/hparams.yaml's `temperature` and `distance_threshold` are inert
+# for the RNN, and lead/rnn_hparams.yaml's batch sizes of 8 and 16 are outside the range
+# the Mol2Mol grid was sized for. Pair them explicitly rather than trusting the caller.
+case "$GENERATOR:$(basename "$GRID")" in
+  reinvent:rnn_hparams.yaml|reinvent:rnn_hparams_bucket.yaml) ;;
+  mol2mol:hparams.yaml|mol2mol:screen_hparams.yaml) ;;
+  libinvent:*) ;;
+  *) echo "FAIL: generator '$GENERATOR' with grid '$GRID' is not a sanctioned pairing." >&2
+     echo "      reinvent -> lead/rnn_hparams.yaml;  mol2mol -> lead/hparams.yaml or lead/screen_hparams.yaml" >&2
+     exit 2 ;;
+esac
 
 SHARD="${SLURM_ARRAY_TASK_ID:?this script must be submitted with --array}"
 COMBOS_PER_TASK="${COMBOS_PER_TASK:-3}"
@@ -114,17 +172,32 @@ N_SEEDS=$(wc -w <<< "$SEEDS")
 RANGE_START=$(( SHARD * COMBOS_PER_TASK ))
 RANGE_END=$(( RANGE_START + COMBOS_PER_TASK ))
 
-# Capped at 9 by VRAM -- see the --gres note above.
+# Capped by VRAM -- see the --gres note above. The cap is per generator because the two
+# models are not the same size: Mol2Mol's transformer peaked at 1809 MiB (job 500292) and
+# the Reinvent RNN at 1361 MiB (job 500291), both on the 40 GB A100. At a 1.15 headroom
+# factor that is 18.7 GB for 9 transformers and 28.2 GB for 18 RNNs.
+#
+# 18 is also exactly COMBOS_PER_TASK=1 x 3 seeds x 6 tasks, so the RNN screen runs its
+# whole shard concurrently. Whether 18 workers is USEFUL is a separate question from
+# whether it fits -- the oracle saturates well before the GPU does, which is what the
+# screen is for. MAX_WORKERS is overridable precisely so the screen can answer that.
 N_TASKS_PER_COMBO=6
+case "$GENERATOR" in
+  reinvent) VRAM_WORKER_CAP=18 ;;
+  *)        VRAM_WORKER_CAP=9  ;;
+esac
 WANT_WORKERS=$(( COMBOS_PER_TASK * N_SEEDS * N_TASKS_PER_COMBO ))
-MAX_WORKERS="${MAX_WORKERS:-$(( WANT_WORKERS > 9 ? 9 : WANT_WORKERS ))}"
+MAX_WORKERS="${MAX_WORKERS:-$(( WANT_WORKERS > VRAM_WORKER_CAP ? VRAM_WORKER_CAP : WANT_WORKERS ))}"
 
 # PROJECT_ROOT defaults to the directory sbatch was run from, which is the repo root --
 # machine-neutral, unlike the old $HOME/projects/PMO-Dock default. Everything else
 # (scratch, interpreters, conda) comes from the machine profile; see _machine.sh.
 export PROJECT_ROOT="${PROJECT_ROOT:-${SLURM_SUBMIT_DIR:-$PWD}}"
 source "$PROJECT_ROOT/reinvent4/slurm/_machine.sh"
-SWEEP_ROOT="$SCRATCH_ROOT/results/sweeps/lead-${SLURM_ARRAY_JOB_ID:-local}"
+# The generator is in the tree name. Without it an RNN sweep and a Mol2Mol sweep are
+# distinguishable only by job id, and analyze/score tools that glob `lead-*` would mix
+# two different algorithms into one table.
+SWEEP_ROOT="$SCRATCH_ROOT/results/sweeps/lead-${GENERATOR}-${SLURM_ARRAY_JOB_ID:-local}"
 export OUT_DIR="$SWEEP_ROOT/shard-${RANGE_START}-$(( RANGE_END - 1 ))"
 export REINVENT_PRIOR_BASE="${REINVENT_PRIOR_BASE:-$SCRATCH_ROOT/large-assets/reinvent4/src/priors}"
 export PYTHONPATH="$PROJECT_ROOT:$PROJECT_ROOT/reinvent4/plugins:${PYTHONPATH:-}"
@@ -139,36 +212,15 @@ echo "host:    $(hostname)  job: ${SLURM_ARRAY_JOB_ID:-none}_${SHARD}"
 echo "task:    lead   grid combinations [$RANGE_START,$RANGE_END)"
 echo "tasks:   targets [$TARGETS] x start mols [$START_MOLS]   delta 0.6   budget $BUDGET"
 echo "out:     $OUT_DIR"
-echo "runner:  seeds [$SEEDS]  max_workers=$MAX_WORKERS (wanted $WANT_WORKERS, VRAM cap 9)"
+echo "config:  $CONFIG   grid $GRID   generator $GENERATOR"
+echo "runner:  seeds [$SEEDS]  max_workers=$MAX_WORKERS (wanted $WANT_WORKERS, VRAM cap $VRAM_WORKER_CAP)"
 
 cd "$PROJECT_ROOT"
 
 # --- split guard -----------------------------------------------------------------------
-# The lead split is by (target, start molecule), NOT by target: seed molecules 0 and 1 of
-# parp1/fa7/5ht1b are validation, while seed molecule 2 of those same targets is HELD OUT,
-# as is every molecule of braf and jak2. So a guard that checked only the target would
-# wave through parp1 mol 2. Every pair this invocation will generate is checked.
-"$REINVENT_PY" - $TARGETS -- $START_MOLS <<'PYCHECK' || exit 2
-import sys
-from benchmark.splits import LEAD_VALIDATION_TASKS, is_test_task
-
-argv = sys.argv[1:]
-split = argv.index("--")
-targets, mols = argv[:split], [int(x) for x in argv[split + 1:]]
-
-bad = []
-for t in targets:
-    for m in mols:
-        if is_test_task("lead", target=t, seed_mol=m):
-            bad.append(f"{t} mol {m} is HELD-OUT TEST")
-        elif (t, m) not in LEAD_VALIDATION_TASKS:
-            bad.append(f"{t} mol {m} is not a lead validation task")
-if bad:
-    sys.exit("REFUSING -- tuning on a held-out task invalidates the leaderboard row:\n  "
-             + "\n  ".join(bad))
-print(f"split check: {len(targets) * len(mols)} (target, start mol) pairs, all lead "
-      f"validation tasks -- OK")
-PYCHECK
+# One copy, shared with every other lead launcher. See _lead_split_guard.sh for why the
+# pair-wise check cannot be allowed to diverge between launchers.
+source "$PROJECT_ROOT/reinvent4/slurm/_lead_split_guard.sh"
 
 # --- this task's own oracle --------------------------------------------------------------
 PORT=$(( 5200 + SHARD ))
@@ -205,7 +257,7 @@ START=$(date +%s)
 set +e
 "$REINVENT_PY" reinvent4/reinvent_lead_runner.py \
   --config_file "$CONFIG" \
-  --generator mol2mol \
+  --generator "$GENERATOR" \
   --hparam_config "$GRID" \
   --search_range "$RANGE_START" "$RANGE_END" \
   --oracle_name $TARGETS \

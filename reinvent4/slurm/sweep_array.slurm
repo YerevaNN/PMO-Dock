@@ -5,6 +5,42 @@
 # 12 combinations / 3 per task = 4 tasks. One task per combination is still available:
 #   COMBOS_PER_TASK=1 sbatch --array=0-11 ... reinvent4/slurm/sweep_array.slurm hit
 #
+# THE SPEC SHAPE. This is what arrays 429068/429069 ran and what to run again:
+#   COMBOS_PER_TASK=1 SEEDS="0 1 2" PORT_BASE=5100 ORACLE_NAME_OVERRIDE=6nzp_7uyt \
+#     sbatch --array=0-11%7 --cpus-per-task=64 --mem=24G --time=7:00:00 \
+#     --job-name=rv4_spec_sweep reinvent4/slurm/sweep_array.slurm spec
+# 3 workers (1 combination x 3 seeds) on 64 CPUs. Twelve array tasks cover the twelve
+# combinations. The second antitarget is the same line with PORT_BASE=5300
+# ORACLE_NAME_OVERRIDE=6nzp_5ut5. Measured: 1.982 s/call, 98.5% CPU efficiency, 7.90 G
+# peak RSS, ~5.0 h per task (job 429068_6) -- so --mem=24G is ~3x the peak and
+# --time=7:00:00 is ~40% headroom. Do not trim --mem: the peak is the ORACLE holding its
+# receptors, one per task whatever the worker count, so it does not scale with workers.
+#
+# A 6-WORKER / 128-CPU SHAPE WAS TRIED AND REJECTED, 2026-12-09/10. The argument for it
+# was that the researcher QOS caps us at 14 CARDS rather than cores, so work per card
+# held is what to maximise and more cores per card is the only lever. That argument is
+# sound and the measurement backs it: jobs 432171/432172/432173 ran
+# benchmark/slurm/oracle_saturation.slurm on 7uyt at 32/64/96 CPUs for peak throughputs
+# of 0.921 / 1.359 / 1.865 calls/s. Cores DO convert into throughput.
+#
+# But sublinearly. Doubling 32 -> 64 on the SAME node bought x1.48, an exponent of 0.56,
+# and 64 -> 96 bought x1.37; 64 -> 128 should therefore be expected to give about x1.5,
+# not x2. Costed out, the doubled shape buys ONE wave instead of two under the 14-card
+# cap -- ~6.7 h wall against ~9.9 h -- for ~10,300 core-hours against ~7,600. That is
+# +36% of a SHARED partition's cores to save a third of the wall clock, and 12 tasks x
+# 128 CPUs would hold 1536 of the research partition's 1792 cores while they ran. Judged
+# not worth it (user's call, 2026-12-10): wall clock here is not the scarce thing.
+#
+# Keep the rejection, not just the conclusion: the knee, the exponent and the price are
+# what make it re-decidable if the queue ever empties. Full write-up in
+# reports/2026-12-08-yerevann-port/11-oracle-scaling-probe.md.
+#
+# Two findings from that probe that DO apply to the shape above. More workers alone buy
+# nothing -- 6 clients vs 3 differed by +4.7% at 64 CPUs, +0.4% at 96, -1.9% at 32,
+# because the oracle is already saturated at three. And slot starvation is real: batch-8
+# (32 molecules in flight) was the slowest point at every core count, which is the same
+# effect as the batch_size=32 arms running 8% slower than batch_size=64 in 429068/429069.
+#
 # WHY 3 COMBINATIONS AND 32 CPUs PER TASK, not 1 and 16 (the shape array 500310 ran).
 #
 # Two caps bind this array at once, and the first version only respected one of them:
@@ -54,10 +90,17 @@
 #SBATCH --partition=research
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-# 128 (QOS cpu cap) / 4 tasks. The oracle's default semaphore is 1.5x cores / NUM_CPU_DOCK
-# = 24 docking slots, and on hit a dock uses ~1 core (see header), so demand is ~24 cores
-# of 32 plus the runner. Check it held: sacct TotalCPU / (Elapsed x AllocCPUS) should now
-# be well above array 500310's 54.5%.
+# THE HIT DEFAULT. 32 CPUs gives the oracle 1.5x32 / NUM_CPU_DOCK = 24 docking slots, and
+# on hit a dock uses ~1 core (see header), so demand is ~24 cores of 32 plus the runner.
+# Spec overrides it on the sbatch line; see the usage block at the top and the spec note
+# under --time.
+#
+# CORRECTED 2026-12-09: this comment used to derive 32 from "128 (QOS cpu cap) / 4 tasks".
+# There is no CPU cap on yerevann-cluster. `sacctmgr show qos` gives the researcher QOS
+# gres/gpu=14 and nothing else, so what bounds concurrency is CARDS HELD, not cores -- the
+# 128 was arubani's `normal` QOS, carried over in the port. That makes cpus-per-task a free
+# parameter to be sized from measured throughput rather than divided out of a cap, which is
+# what the spec shape now does.
 #SBATCH --cpus-per-task=32
 # 9 runner workers x 1.75 GiB (jobs 500290-500292, budget-independent) x 1.3 = 20.5 GiB,
 # plus the oracle and its Open Babel children. Explicit because DefMemPerCPU here is
@@ -70,10 +113,27 @@
 #   hit:  array 500310 measured 0.43 s/call at 8 docking slots. At ~24 slots, if throughput
 #         tracks slots, ~0.15 s/call => 4000 s. Sized at 3x that against the chance it does
 #         not: sbatch --array=0-3 --time=3:00:00 ...
-#   spec: 14.7x hit per call (job 500291). UNMEASURED at this shape -- spec docks at
-#         exhaustiveness 8, where `--cpu 2` plausibly does use 2 cores, so 24 slots may
-#         want 48. Measure one spec task before trusting this number.
-#         ~2.2 s/call => 59,400 s = 16.5 h, hence the default below.
+#   spec: MEASURED 2026-12-09 on arrays 429068/429069, at 3 workers / 64 CPUs / 24G.
+#         Task 429068_6: 9000 calls in 17,841 s = 1.982 s/call, 98.5% CPU efficiency
+#         (TotalCPU / (Elapsed x AllocCPUS)), 7.90 G peak RSS. That reproduces the
+#         dedicated Phase 2 spec job 428511_0 (9000 calls / 17,939 s) to within 0.5%, so
+#         three workers sharing one oracle cost nothing against three separate jobs. The
+#         earlier guess of ~2.2 s/call at this shape was close; it is superseded here.
+#
+#         WHY --mem DOES NOT SCALE WITH COMBOS_PER_TASK. The 7.90 G peak is the oracle
+#         server holding its receptors, and there is exactly one oracle per task whatever
+#         the worker count; the RNN workers are the small part. A 1-worker Phase 2 spec
+#         task peaked in the same range (7.3-10.2 G, jobs 428511/428512). So --mem is set
+#         by the receptors, not by COMBOS_PER_TASK, and 24G -- already ~3x the measured
+#         peak -- is correct at any worker count.
+#         Memory is nowhere near binding on this machine either way: the nodes carry
+#         ~2.0 TB and allocation sat at 139-884 G while this array ran.
+#
+#         THE SHAPE TO SUBMIT, and the 6-worker/128-CPU alternative that was measured
+#         and rejected, are both in the usage block at the top of this file. For
+#         walltime, which is what this directive is: a 3-worker spec task on 64 CPUs
+#         lands in ~5.0 h, so spec submissions override to --time=7:00:00. The 17 h
+#         default below stays sized for the hit shape it was written for.
 #SBATCH --time=17:00:00
 #SBATCH --output=/mnt/weka/%u/results/slurm_logs/reinvent4_sweep/%A_%a.out
 #SBATCH --error=/mnt/weka/%u/results/slurm_logs/reinvent4_sweep/%A_%a.err
@@ -147,7 +207,12 @@ echo "docking: num_cpu=$NUM_CPU_DOCK max_concurrent=<oracle default, 1.5x cores>
 # --- this task's own oracle, on a port nobody else on the node is using -----------------
 # Several array tasks share the node, so the port scan matters more here than it does in
 # the single-allocation scripts.
-PORT=$(( 5100 + SHARD ))
+# PORT_BASE is overridable because two arrays run concurrently when a grid is swept over
+# more than one oracle: both number their shards from 0, so both would compute the same
+# base port. The scan below mostly recovers from that, but two tasks landing on one node
+# can each see the port free before either binds, and the loser dies after queueing.
+# Give each array its own base instead: PORT_BASE=5100 for the first, 5300 for the second.
+PORT=$(( ${PORT_BASE:-5100} + SHARD ))
 while ss -tln 2>/dev/null | grep -q ":${PORT} "; do
   PORT=$((PORT + 100))
 done
@@ -161,20 +226,49 @@ cd "$PROJECT_ROOT"
 # Only VALIDATION tasks may be swept: tuning on a held-out task would invalidate the
 # leaderboard row, so an overridden target is checked against benchmark/splits.py rather
 # than trusted. Runs before the oracle starts, so a bad target costs seconds, not hours.
-if [[ -n "${ORACLE_NAME_OVERRIDE:-}" && "$TASK" == "hit" ]]; then
-  "$REINVENT_PY" - "$ORACLE_NAME" <<'PYCHECK' || exit 2
+# CORRECTED 2026-12-09: the condition on the line below used to read
+#     -n "${ORACLE_NAME_OVERRIDE:-}" && "$TASK" == "hit"
+# which carried two independent defects. It checked nothing for the spec category, so a
+# sweep pointed at a held-out antitarget would have run in silence and invalidated the
+# spec leaderboard row; and it only fired when an override was set, so the built-in
+# defaults were never checked either. It now runs always, for both categories.
+#
+# The check is POSITIVE membership in the validation tuple, mirroring
+# p2_assert_validation_task in _phase2_common.sh and for the reason recorded there: a
+# negated check returns False for a name it has never heard of, so a typo sails through.
+"$REINVENT_PY" - "$TASK" "$ORACLE_NAME" <<'PYCHECK' || exit 2
 import sys
-from benchmark.splits import HIT_TEST_TARGETS, HIT_VALIDATION_TARGETS
-t = sys.argv[1]
-if t in HIT_TEST_TARGETS:
-    sys.exit(f"REFUSING: {t!r} is a HELD-OUT TEST target. Sweeping it would invalidate "
-             f"the leaderboard row. Validation targets: {list(HIT_VALIDATION_TARGETS)}")
-if t not in HIT_VALIDATION_TARGETS:
-    sys.exit(f"REFUSING: {t!r} is not a hit validation target "
-             f"({list(HIT_VALIDATION_TARGETS)}).")
-print(f"split check: {t} is a hit validation target -- OK")
+from benchmark.splits import (
+    HIT_TEST_TARGETS, HIT_VALIDATION_TARGETS,
+    SPEC_TEST_ANTITARGETS, SPEC_VALIDATION_ANTITARGETS,
+)
+
+category, name = sys.argv[1], sys.argv[2]
+
+if category == "hit":
+    key, test, valid, what = name, HIT_TEST_TARGETS, HIT_VALIDATION_TARGETS, "target"
+elif category == "spec":
+    # spec oracles are named "<target>_<antitarget>", e.g. 6nzp_7uyt; the split is
+    # defined on the ANTITARGET. The separator is REQUIRED: `name.split("_", 1)[-1]`
+    # returns the whole string when there is no underscore, so a bare "7uyt" would be
+    # read as its own antitarget and quietly approved. Caught by
+    # test_sweep_split_guard.py::test_names_the_splits_do_not_know_are_refused.
+    if "_" not in name:
+        sys.exit(f"REFUSING: {name!r} is not a spec oracle name; expected "
+                 f"'<target>_<antitarget>', e.g. '6nzp_7uyt'")
+    key = name.split("_", 1)[1]
+    test, valid, what = SPEC_TEST_ANTITARGETS, SPEC_VALIDATION_ANTITARGETS, "antitarget"
+else:
+    sys.exit(f"REFUSING: unknown category {category!r}")
+
+if key in test:
+    sys.exit(f"REFUSING: {key!r} is a HELD-OUT TEST {what}. Sweeping it would invalidate "
+             f"the leaderboard row. Validation {what}s: {list(valid)}")
+if key not in valid:
+    sys.exit(f"REFUSING: {key!r} is not a {category} validation {what} "
+             f"({list(valid)}). Nothing is swept on a name splits.py does not know.")
+print(f"split check: {name} -> {key} is a {category} validation {what} -- OK")
 PYCHECK
-fi
 "$ORACLE_PY" benchmark/docking_oracle/oracle_app.py --host 127.0.0.1 --port "$PORT" \
   > "$ORACLE_LOG" 2>&1 &
 ORACLE_PID=$!

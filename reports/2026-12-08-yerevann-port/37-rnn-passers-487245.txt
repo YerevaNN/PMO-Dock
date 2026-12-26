@@ -1,0 +1,68 @@
+machine: slurm  (profile: reinvent4/slurm/machines/slurm.env)
+paths:   project=/home/gsimonyan/PMO-Dock scratch=/mnt/weka/gsimonyan
+python:  oracle=/mnt/weka/gsimonyan/envs/vina-oracle/bin/python
+         agent=/mnt/weka/gsimonyan/envs/reinvent4/bin/python
+==============================================================================
+VALIDATION (grid, 3 roots): 450 runs
+==============================================================================
+  inception seeding: {'omitted': 150, 'as-is': 225, 'stereo-stripped': 75}
+
+  molecules passing QED+SA+sim>=0.60, summed over 450 runs : 151
+    of which ARE THE SEED ITSELF (resampled from replay)    : 150  (99.3 %)
+    of which the RNN actually GENERATED                     : 1
+
+  runs with >=1 generated (non-seed) passer   : 1 / 450
+  runs where a GENERATED molecule beat the seed: 0 / 450
+  runs with the seed present in history at all : 300 / 450
+
+  best similarity a GENERATED molecule ever reached, per run:
+    median 0.290   mean 0.312   max 0.657   min 0.205
+    p90 0.426   runs ever reaching 0.60: 1 / 450   0.50: 23 / 450   0.40: 69 / 450
+
+  generated molecules passing QED+SA ONLY (no similarity), per run:
+    median 508   mean 509.1   max 601   total 229117
+    -- i.e. what the similarity constraint is removing.
+
+==============================================================================
+TEST (phase 2, 436089): 27 runs
+==============================================================================
+  inception seeding: {'omitted': 3, 'as-is': 21, 'stereo-stripped': 3}
+
+  molecules passing QED+SA+sim>=0.60, summed over 27 runs : 7
+    of which ARE THE SEED ITSELF (resampled from replay)    : 6  (85.7 %)
+    of which the RNN actually GENERATED                     : 1
+
+  runs with >=1 generated (non-seed) passer   : 1 / 27
+  runs where a GENERATED molecule beat the seed: 0 / 27
+  runs with the seed present in history at all : 24 / 27
+
+  best similarity a GENERATED molecule ever reached, per run:
+    median 0.304   mean 0.328   max 0.727   min 0.217
+    p90 0.435   runs ever reaching 0.60: 1 / 27   0.50: 1 / 27   0.40: 5 / 27
+
+  generated molecules passing QED+SA ONLY (no similarity), per run:
+    median 546   mean 546.7   max 579   total 14760
+    -- i.e. what the similarity constraint is removing.
+
+==============================================================================
+TEST (phase 2, 442598 = s128b32): 27 runs
+==============================================================================
+  inception seeding: {'omitted': 3, 'as-is': 21, 'stereo-stripped': 3}
+
+  molecules passing QED+SA+sim>=0.60, summed over 27 runs : 6
+    of which ARE THE SEED ITSELF (resampled from replay)    : 6  (100.0 %)
+    of which the RNN actually GENERATED                     : 0
+
+  runs with >=1 generated (non-seed) passer   : 0 / 27
+  runs where a GENERATED molecule beat the seed: 0 / 27
+  runs with the seed present in history at all : 24 / 27
+
+  best similarity a GENERATED molecule ever reached, per run:
+    median 0.272   mean 0.282   max 0.427   min 0.200
+    p90 0.348   runs ever reaching 0.60: 0 / 27   0.50: 0 / 27   0.40: 1 / 27
+
+  generated molecules passing QED+SA ONLY (no similarity), per run:
+    median 493   mean 489.5   max 534   total 13217
+    -- i.e. what the similarity constraint is removing.
+
+exit=0

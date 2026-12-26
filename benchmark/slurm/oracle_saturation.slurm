@@ -1,8 +1,19 @@
 #!/bin/bash
 # Find the docking oracle's throughput ceiling on one big allocation, and what is
 # saturated at it.
-#   sbatch benchmark/slurm/oracle_saturation.slurm            # 128 CPUs, the whole QOS cap
+#   sbatch benchmark/slurm/oracle_saturation.slurm            # hit receptor, 128 CPUs
 #   CPUS=64 sbatch --cpus-per-task=64 benchmark/slurm/oracle_saturation.slurm
+#
+# THE SPEC SCALING PAIR (2026-12-09). Does docking throughput scale 64 -> 128 cores?
+#   TARGET=7uyt CALLS=160 sbatch --cpus-per-task=64  --time=04:00:00 \
+#     benchmark/slurm/oracle_saturation.slurm
+#   TARGET=7uyt CALLS=160 sbatch --cpus-per-task=128 --time=04:00:00 \
+#     benchmark/slurm/oracle_saturation.slurm
+# 7uyt, not the composite task name `6nzp_7uyt`: the oracle's endpoint is
+# /predict/<receptor> and the composite is a *task* name the runner splits into two calls,
+# 6nzp (1 dock) and 7uyt (ANTITARGET_DOCK_REPEATS=3 docks). 7uyt is therefore ~3/4 of a
+# spec call's docking work and the right single receptor to scale-test. CALLS=160 rather
+# than 640 because each call is ~3 docks at exhaustiveness 8.
 #
 # WHY THIS EXISTS. Every throughput number on this benchmark came from a sweep: one
 # allocation shape, one client, whatever concurrency the runner happened to use. Job
@@ -38,34 +49,44 @@
 # another session is editing docking.py in this same checkout and two writers on one file
 # is how a measurement gets quietly invalidated.
 #SBATCH --job-name=oracle_saturation
-#SBATCH --partition=a100
+#SBATCH --partition=research_cpu
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-# The whole QOS cap (cpu=128 per user). Deliberate: the ceiling being measured is the
-# ceiling of everything this account can run at once, so measuring it on less would need
-# an extrapolation, and extrapolating is what put two incompatible numbers in the reports
-# to begin with. Nothing else of ours can run while this does -- it is minutes, not hours.
+# PORTED 2026-12-09 to yerevann-cluster. On arubani this line was "the whole QOS cap
+# (cpu=128 per user)" and the argument for it was that measuring on less would need an
+# extrapolation. NEITHER HALF SURVIVES THE PORT: there is no per-user CPU cap here
+# (machines/slurm.env records PMO_QOS_CPU_CAP=0; `sacctmgr show qos` gives the researcher
+# QOS gres/gpu=14 and nothing else), and extrapolation is now the *point* -- the question
+# this probe is being run to answer is whether throughput scales from 64 to 128 cores, so
+# it is run TWICE, once at each, and --cpus-per-task is overridden on the sbatch line.
 #SBATCH --cpus-per-task=128
 # ~128 concurrent obabel/qvina02 at ~25 MiB each is ~3.2 GiB; Flask and the loaded grids
-# add little. 64G is generous and stays far under the QOS mem=500G cap, which an implicit
-# --mem would blow through at 128 CPUs x DefMemPerCPU 4000 MB = 512G.
+# add little. 64G is generous. Explicit because DefMemPerCPU is 8192 MB here, so an
+# implicit --mem would silently ask for 1 TB at 128 CPUs.
 #SBATCH --mem=64G
-# 11 load points. The slowest (1 client) is the floor of the curve and dominates: at array
-# 500310's 0.43 s/call it would be ~275 s for 640 calls, and the rest are faster by
-# construction. ~25 min expected, 1.5 h requested because the whole point is that the
-# throughput here is not yet known.
+# 1.5 h was sized for a HIT receptor at 0.43 s/call. A spec receptor is a different
+# animal: 7uyt docks at exhaustiveness 8 and `predict()` runs ANTITARGET_DOCK_REPEATS=3
+# stochastic docks per molecule, so one call is ~3 docks at 8x the hit effort. Array
+# 429068 implies ~31 CPU-seconds per dock, which at 640 calls x 11 points would be hours
+# on 64 cores. Spec submissions therefore pass CALLS=160 and override --time; see the
+# usage block. The default below stays sized for the hit curve it was written for.
 #SBATCH --time=01:30:00
-#SBATCH --output=/nfs/dgx/raid/chem/%u/results/slurm_logs/oracle_saturation/%j.out
-#SBATCH --error=/nfs/dgx/raid/chem/%u/results/slurm_logs/oracle_saturation/%j.err
+#SBATCH --output=/mnt/weka/%u/results/slurm_logs/oracle_saturation/%j.out
+#SBATCH --error=/mnt/weka/%u/results/slurm_logs/oracle_saturation/%j.err
 
 set -euo pipefail
 
-export PROJECT_ROOT="${PROJECT_ROOT:-$HOME/projects/PMO-Dock}"
-export SCRATCH_ROOT="${SCRATCH_ROOT:-${WEKA_ROOT:-/nfs/dgx/raid/chem/$USER}}"
-export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
-
-ORACLE_PY="${ORACLE_PY:-$HOME/miniforge3/envs/genmol/bin/python}"
-export PATH="$(dirname "$ORACLE_PY"):$PATH"
+# PORTED 2026-12-09: these three used to carry arubani's paths as their own defaults
+# ($HOME/projects/PMO-Dock, /nfs/dgx/raid/chem/$USER, $HOME/miniforge3/envs/genmol), which
+# on this machine resolve to a checkout that does not exist and a conda install this
+# account does not have. _machine.sh sets PROJECT_ROOT-relative SCRATCH_ROOT, ORACLE_PY
+# and REINVENT_PY from machines/<cluster>.env, exactly as every reinvent4 launcher does.
+export PROJECT_ROOT="${PROJECT_ROOT:-${SLURM_SUBMIT_DIR:-$PWD}}"
+source "$PROJECT_ROOT/reinvent4/slurm/_machine.sh"
+# PYTHONPATH and PATH are NOT re-set here. _machine.sh exports both (PYTHONPATH with the
+# plugins directory, PATH with the oracle env's bin on the front, which is how `obabel`
+# and `qvina02` resolve). The lines that used to stand here overwrote the first and
+# duplicated the second.
 
 CPUS="${SLURM_CPUS_PER_TASK:-128}"
 TARGET="${TARGET:-parp1}"
@@ -79,6 +100,15 @@ SLOTS_EXPECTED=$(( CPUS / NUM_CPU_DOCK * 3 / 2 ))
 
 OUT="$SCRATCH_ROOT/results/probes/oracle_saturation/${SLURM_JOB_ID:-local}"
 mkdir -p "$OUT"
+# FIXED 2026-12-09, job 432161. The oracle builds its per-dock scratch at
+# $OUT_DIR/tmp/<t>/tmp<i> (docking.py:239) and OUT_DIR DEFAULTS TO /tmp. On this machine
+# /tmp/tmp is not writable by this account, so every one of the eleven receptors failed to
+# initialize -- "Oracle service ready: 0 targets initialized" -- and the probe then drove a
+# healthy-but-empty oracle, collecting 160 HTTP 400s per load point as if they were timing
+# data. The health check passed because /health reports the process, not the receptors.
+# Every sweep launcher exports OUT_DIR for the runner and so set this by accident; this
+# probe has no runner, which is why it was the script that found the defect.
+export OUT_DIR="$OUT"
 cd "$PROJECT_ROOT"
 
 echo "host:   $(hostname)  job: ${SLURM_JOB_ID:-none}"
@@ -112,7 +142,15 @@ for _ in $(seq 1 180); do
   sleep 2
 done
 curl -fsS "$ORACLE_URL/health" > /dev/null || { echo "FAIL: oracle not healthy"; tail -40 "$ORACLE_LOG"; exit 1; }
-echo "oracle healthy"
+# /health returns 200 from a process that initialized ZERO receptors (job 432161), so
+# "healthy" is not enough: check the target this run will actually post to is loaded.
+if ! curl -fsS "$ORACLE_URL/targets" | grep -q "\"$TARGET\""; then
+  echo "FAIL: target '$TARGET' is not loaded. /targets says:"
+  curl -fsS "$ORACLE_URL/targets" || true
+  echo; echo "oracle log:"; grep -E "Error initializing|ready" "$ORACLE_LOG" | head -20
+  exit 1
+fi
+echo "oracle healthy, target $TARGET loaded"
 echo
 
 # --- the idle-time instrument -------------------------------------------------------------
@@ -177,8 +215,15 @@ for C in 1 2 4 8 16; do point "clients-$C" "$C" 64; done
 # molecules-in-flight -- which is exactly the thing a single-point measurement cannot see.
 for B in 8 16 32 128; do point "batch-$B" 4 "$B"; done
 
-# Arm 3 -- the sweep's own shape, for a direct comparison with array 500310.
+# Arm 3 -- the sweep's own shapes, for direct comparison with a real array.
+# `sweep-shape` is what arrays 429068/429069 ran: COMBOS_PER_TASK=1 x 3 seeds = 3 workers,
+# each posting a batch of 64. `proposed-shape` is the 6-worker shape recorded in
+# sweep_array.slurm's usage block on 2026-12-09. Running BOTH at 64 and again at 128 CPUs
+# is the whole experiment: if proposed-shape at 128 beats sweep-shape at 64 by ~2x, the
+# cores are being converted into throughput and the resize is right; if it does not, the
+# extra cores buy only a worse place in the queue.
 point "sweep-shape" 3 64
+point "proposed-shape" 6 64
 
 # Arm 4 -- the SAME shapes on the molecules REINVENT4 actually generated, not the built-in
 # pool of small drug molecules. gen_3d is roughly half an oracle call and its cost scales

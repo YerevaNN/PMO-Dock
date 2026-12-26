@@ -1,0 +1,112 @@
+machine: slurm  (profile: reinvent4/slurm/machines/slurm.env)
+paths:   project=/home/gsimonyan/PMO-Dock scratch=/mnt/weka/gsimonyan
+python:  oracle=/mnt/weka/gsimonyan/envs/vina-oracle/bin/python
+         agent=/mnt/weka/gsimonyan/envs/reinvent4/bin/python
+891 runs over 864 cells; budget 1000
+
+BY SWEEP JOB
+  job       runs  full  short  median rows of the short ones
+  453185     432   406     26  919
+  461750     405   270    135  555
+  461916      54    26     28  654
+
+BY ARM -- the 48 grid combinations, full runs out of 18
+  sigma/batch/dist/temp/bucket    full  short    mean rows (short)
+  128/32/100/0.8/25                  3     15                  603   <-- under half
+  128/32/100/0.8/1000                4     14                  629   <-- under half
+  128/32/100/1.0/25                  8     10                  600   <-- under half
+  128/32/100/1.0/1000                9      9                  611
+  128/32/100/1.2/25                  9      9                  706
+  128/32/100/1.2/1000                9      9                  719
+  128/32/99999/0.8/25                4     14                  547   <-- under half
+  128/32/99999/0.8/1000              6     12                  559   <-- under half
+  128/32/99999/1.0/25                9      9                  594
+  128/32/99999/1.0/1000              9     18                  396
+  128/32/99999/1.2/25                8     19                  459   <-- under half
+  128/32/99999/1.2/1000              9     18                  463
+  128/64/100/0.8/25                 13      5                  880
+  128/64/100/0.8/1000               13      5                  845
+  128/64/100/1.0/25                 16      2                  926
+  128/64/100/1.0/1000               17      1                  937
+  128/64/100/1.2/25                 18      0                    0
+  128/64/100/1.2/1000               17      1                  950
+  128/64/99999/0.8/25               12      6                  904
+  128/64/99999/0.8/1000             15      3                  914
+  128/64/99999/1.0/25               17      1                  908
+  128/64/99999/1.0/1000             16      2                  952
+  128/64/99999/1.2/25               18      0                    0
+  128/64/99999/1.2/1000             18      0                    0
+  512/32/100/0.8/25                 16      2                  936
+  512/32/100/0.8/1000               18      0                    0
+  512/32/100/1.0/25                 17      1                  793
+  512/32/100/1.0/1000               18      0                    0
+  512/32/100/1.2/25                 17      1                  774
+  512/32/100/1.2/1000               17      1                  956
+  512/32/99999/0.8/25               16      2                  794
+  512/32/99999/0.8/1000             18      0                    0
+  512/32/99999/1.0/25               18      0                    0
+  512/32/99999/1.0/1000             18      0                    0
+  512/32/99999/1.2/25               18      0                    0
+  512/32/99999/1.2/1000             18      0                    0
+  512/64/100/0.8/25                 18      0                    0
+  512/64/100/0.8/1000               18      0                    0
+  512/64/100/1.0/25                 18      0                    0
+  512/64/100/1.0/1000               18      0                    0
+  512/64/100/1.2/25                 18      0                    0
+  512/64/100/1.2/1000               18      0                    0
+  512/64/99999/0.8/25               18      0                    0
+  512/64/99999/0.8/1000             18      0                    0
+  512/64/99999/1.0/25               18      0                    0
+  512/64/99999/1.0/1000             18      0                    0
+  512/64/99999/1.2/25               18      0                    0
+  512/64/99999/1.2/1000             18      0                    0
+
+  arms with at least one short run: 26 of 48
+  arms with NO short run:           22
+
+BY AXIS VALUE -- share of that axis value's runs that are short
+  sigma:
+         128:  182 short of  459  (39.7%)
+         512:    7 short of  432  (1.6%)
+  batch_size:
+          32:  163 short of  459  (35.5%)
+          64:   26 short of  432  (6.0%)
+  distance_threshold:
+         100:   85 short of  432  (19.7%)
+       99999:  104 short of  459  (22.7%)
+  temperature:
+         0.8:   78 short of  288  (27.1%)
+         1.0:   53 short of  297  (17.8%)
+         1.2:   58 short of  306  (19.0%)
+  bucket_size:
+          25:   96 short of  441  (21.8%)
+        1000:   93 short of  450  (20.7%)
+
+BY TASK
+  parp1[0]:   11 short of  153  (7.2%)
+  parp1[1]:   52 short of  144  (36.1%)
+  fa7[0]:   23 short of  153  (15.0%)
+  fa7[1]:    7 short of  144  (4.9%)
+  5ht1b[0]:   54 short of  153  (35.3%)
+  5ht1b[1]:   42 short of  144  (29.2%)
+
+THE FROZEN PHASE-2 ARM
+  512/32/99999/1.0/1000: 18 full of 18
+    5ht1b[0] seed 0: 1000 rows  (job 461750)
+    5ht1b[0] seed 1: 1000 rows  (job 461750)
+    5ht1b[0] seed 2: 1000 rows  (job 461750)
+    5ht1b[1] seed 0: 1000 rows  (job 461750)
+    5ht1b[1] seed 1: 1000 rows  (job 461750)
+    5ht1b[1] seed 2: 1000 rows  (job 461750)
+    fa7[0] seed 0: 1000 rows  (job 461750)
+    fa7[0] seed 1: 1000 rows  (job 461750)
+    fa7[0] seed 2: 1000 rows  (job 461750)
+    fa7[1] seed 0: 1000 rows  (job 461750)
+    fa7[1] seed 1: 1000 rows  (job 461750)
+    fa7[1] seed 2: 1000 rows  (job 461750)
+    parp1[0] seed 0: 1000 rows  (job 461750)
+    parp1[0] seed 1: 1000 rows  (job 461750)
+    parp1[0] seed 2: 1000 rows  (job 461750)
+    parp1[1] seed 0: 1000 rows  (job 461750)
+    parp1[1] seed 1: 1000 rows  (job 461750)
+    parp1[1] seed 2: 1000 rows  (job 461750)

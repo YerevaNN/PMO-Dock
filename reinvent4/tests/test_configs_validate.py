@@ -22,7 +22,20 @@ reinvent_rl = pytest.importorskip(
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CONFIG_DIR = os.path.join(PROJECT_ROOT, "reinvent4", "configs")
-CONFIGS = ["hit.json", "spec.json", "lead_m2m.json", "lead_libinvent.json"]
+CONFIGS = [
+    "hit.json",
+    "spec.json",
+    "lead_m2m.json",
+    "lead_libinvent.json",
+    "lead_reinvent.json",
+    # The sigma=128 / batch_size=32 ablation of the lead row (19-/20-). Not a
+    # leaderboard config; it is here so structural drift fails in the suite, not on a GPU.
+    "lead_reinvent_sigma128_batch32.json",
+    # The frozen Phase 2 Mol2Mol lead configuration (BEST_HPARAMS.md note para-pilcrow,
+    # 2026-12-19). It gates a leaderboard row, so structural drift must fail here rather
+    # than on a GPU three hours in.
+    "lead_m2m_frozen.json",
+]
 
 
 def load(name: str) -> dict:

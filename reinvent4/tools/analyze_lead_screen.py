@@ -67,19 +67,64 @@ def arm_of(cfg: dict) -> tuple:
     return (warmup, gate, bucket)
 
 
-def score_run(path: str, target: str, start_idx: int):
-    """(lead score, used_fallback, n_passers, n_rows) for one history.csv."""
+FLOOR_HIT = "hit"
+FLOOR_SEED = "seed"
+
+
+def score_run(path: str, target: str, start_idx: int, floor: str = FLOOR_HIT,
+              exclude_lead: bool = False, strict: bool = False):
+    """(lead score, used_fallback, n_passers, n_rows) for one history.csv.
+
+    `exclude_lead` drops the lead molecule's own rows before H is applied. A seeded run
+    holds the lead in inception's replay memory and resamples it, so it is scored
+    repeatedly -- at similarity 1.0 by construction, and at its own docking score. Left
+    in, the seed can be reported as the run's best "generated" molecule, which makes the
+    paper's fallback rule circular: the rule exists to say what to report when nothing
+    was found, and counting the seed as a find defeats it. The default is `False`, the
+    behaviour every number recorded before 2026-12-10 was computed with; see
+    `reports/2026-12-08-yerevann-port/15-lead-seed-floor.md` for the measurement of what
+    flipping it does and does not change.
+
+    `floor` selects the DOCKING constraint only; QED, SA and similarity are untouched.
+
+    - `"hit"` (the default, and the benchmark's own rule) uses the per-target floor from
+      `HIT_DOCKING_THRESHOLDS` -- `parp1` 10.00, `fa7` 8.50, `5ht1b` 8.7845.
+    - `"seed"` uses the seed molecule's own recorded docking score instead. This is NOT
+      the benchmark metric and must never be reported as one. It exists because no lead
+      seed in this benchmark clears its own target's hit floor (measured, job 437378), so
+      the default rule asks a lead run to beat a bar its own starting molecule fails. The
+      seed floor asks the narrower question the task name suggests: did the agent IMPROVE
+      on the molecule it was given, while staying similar to it?
+
+    `strict` decides the fallback comparison. The paper's wording is "worse than the
+    seed's docking score", which this file read as `best < seed_ds` -- so a tie counts as
+    a win. `strict=True` reads it as "not HIGHER than the seed", `best <= seed_ds`, so a
+    tie falls back. **This never changes a reported score**: when `best == seed_ds` both
+    branches report `seed_ds`. It changes only the fallback COUNT, and under `floor="seed"`
+    it changes it a lot, because there the seed sits in the passer set at exactly the
+    floor and ties with itself by construction. Both guards exist for the same artefact;
+    `strict` catches it even where the lead is spelled in a form `lead_forms` misses.
+
+    The default is positional-compatible, so every existing caller keeps the benchmark
+    rule without edit; `test_lead_seed_floor.py` pins that.
+    """
     import pandas as pd
 
     from benchmark.actives_loader import lead_seed_ds
     from reinvent4.tools.verify_phase0 import constraints_for
+
+    if floor not in (FLOOR_HIT, FLOOR_SEED):
+        raise ValueError(f"floor must be {FLOOR_HIT!r} or {FLOOR_SEED!r}, got {floor!r}")
 
     df = pd.read_csv(path)
     n_rows = len(df)
     if df.empty:
         return None
     renamed = df.rename(columns=HISTORY_TO_METRIC)
-    constraints = constraints_for("lead.sim_06", target)
+    constraints = dict(constraints_for("lead.sim_06", target))
+    if floor == FLOOR_SEED:
+        upper = constraints["docking_score"][1]
+        constraints["docking_score"] = [float(lead_seed_ds(target, start_idx)), upper]
     missing = [c for c in constraints if c not in renamed.columns]
     if missing:
         raise KeyError(f"{path}: history lacks {missing}; cannot apply H")
@@ -89,6 +134,14 @@ def score_run(path: str, target: str, start_idx: int):
         v = pd.to_numeric(renamed[col], errors="coerce")
         hit = (v >= float(lo)) & (v <= float(hi))
         ok = hit if ok is None else (ok & hit)
+
+    if exclude_lead and "smiles" in renamed.columns:
+        from benchmark.actives_loader import lead_seed_smiles
+        from reinvent4.inception_seed import canonical, lead_forms
+
+        forms = lead_forms(lead_seed_smiles(target, start_idx))
+        is_lead = renamed["smiles"].astype(str).map(lambda x: canonical(x.strip())).isin(forms)
+        ok = ok & ~is_lead
     passers = renamed.loc[ok, "docking_score"]
     passers = pd.to_numeric(passers, errors="coerce").dropna()
 
@@ -96,7 +149,8 @@ def score_run(path: str, target: str, start_idx: int):
     if passers.empty:
         return seed_ds, True, 0, n_rows
     best = float(passers.max())
-    if best < seed_ds:
+    beat = (best > seed_ds) if strict else (best >= seed_ds)
+    if not beat:
         return seed_ds, True, int(passers.size), n_rows
     return best, False, int(passers.size), n_rows
 

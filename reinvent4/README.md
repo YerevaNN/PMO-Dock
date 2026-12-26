@@ -226,7 +226,16 @@ in equivalents for the two upstream symbols the component imports (`add_tag`,
   replays everywhere. Report it rather than hiding it.
 - **LibInvent covers 14 of the 15 lead seeds.** `5ht1b` start molecule 2 is all scaffold
   and has no R-groups to decorate; the runner raises and points at `--generator mol2mol`.
-  Mol2Mol covers all 15, which is why it is the primary lead generator.
+- **Mol2Mol can spell 12 of the 15 lead seeds; the other three are seeded with a
+  neutralised copy.** Its 128-token vocabulary has no `[NH+]`, `[NH2+]` or `[N@H+]`, and
+  none of the six Mol2Mol priors does (job 451725). Worse, the transformer's
+  `Vocabulary.encode` has no `unk_token`, so it **deletes** an unknown token instead of
+  raising the way the RNN's inception check does — the run then spends its whole budget
+  on a molecule with an atom missing and says nothing. `reinvent4/m2m_seed.py` picks the
+  nearest form the vocabulary can spell, refuses one that would not itself satisfy the
+  run's `sim_thr`, and records the choice in `m2m_seed.json` beside the config. The
+  reward, the similarity gate and the leaderboard metric keep scoring the real lead. This
+  entry used to claim Mol2Mol covered all 15 as-is; it never did.
 - **Lead constraint windows follow `saturn`'s convention**: the per-protein docking, QED
   and SA windows come from `hit.<protein>`, with the similarity window from
   `lead.sim_<tier>`. `saturn`'s `HITOracle` hardcodes `[0.4, 1.0]` for similarity even on

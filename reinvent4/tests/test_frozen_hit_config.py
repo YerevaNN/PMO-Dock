@@ -1,17 +1,27 @@
 """The frozen hit/spec configuration, and the guards on the tools that chose it.
 
-The configuration below was selected on 2026-12-05 from the three hit validation
-sweeps (`500294`+`500310` parp1, `500367` fa7, `500382` 5ht1b -- 108 runs, 12
-combinations x 3 targets x 3 seeds, budget 3000). A blocked ANOVA on log hit rate found
-`batch_size` the only axis with support (F=4.73, p=0.032), worth 1.041x; `sigma`
-(p=0.741) and `bucket_size` (p=0.411) were null.
+The configuration below is frozen on *absence* of evidence on **all three** axes. It was
+re-confirmed on 2026-12-09 from the completed hit validation sweep (`426193` parp1,
+`426194` fa7, `426195` 5ht1b -- 360 runs, 12 combinations x 3 targets x seeds 0-9, budget
+3000), analysed as job `428498`. A blocked ANOVA on log hit rate over 30 blocks found
+nothing significant: `sigma` F=0.48 p=0.618, `batch_size` F=3.49 p=0.0625, `bucket_size`
+F=0.93 p=0.336. See `reports/2026-12-08-yerevann-port/07-hit-sweep-at-ten-seeds.md`.
+
+**The values did not change; their justification did.** An earlier 3-seed sweep
+(`500294`+`500310`, `500367`, `500382` -- 108 runs) found `batch_size` the one supported
+axis, F=4.73 p=0.032, worth 1.041x *for 32 over 64*, and that is why 32 is in FROZEN. At
+ten seeds the effect reversed sign (1.019x for 64) and lost significance. 32 is kept
+because nothing distinguishes it from 64 and churning a leaderboard-gating config has a
+cost -- not because it is better. If you are tempted to flip this to 64 on the new point
+estimate, re-read that sentence: that is the same move, in the other direction, on weaker
+evidence.
 
 These tests exist because the configuration drifted from the table once already: the
 shipped configs carried `batch_size: 64` while `BEST_HPARAMS.md` named 32, so a Phase 2
 launched that day would have produced leaderboard rows at a configuration the table did
-not name. The point is not that these values are optimal -- two of the three are
-explicitly chosen on *absence* of evidence -- but that the file and the table say the
-same thing, and that changing either is deliberate.
+not name. The point is not that these values are optimal -- none of the three is claimed
+to be -- but that the file and the table say the same thing, and that changing either is
+deliberate.
 """
 
 from __future__ import annotations
@@ -34,11 +44,13 @@ def _load(name: str) -> dict:
 
 @pytest.mark.parametrize("name", ["hit.json", "spec.json"])
 def test_shipped_config_matches_the_frozen_selection(name):
-    """spec inherits hit's configuration -- a decision recorded in report 07, not a sweep.
+    """spec inherits hit's configuration -- a cost decision, not a sweep.
 
-    Spec's own validation antitargets (`7uyt`, `5ut5`) were never swept, because at 14.7x
-    hit's per-call cost a 12-combination spec sweep costs more than the entire Phase 2.
-    If that is ever revisited, this test changes with it.
+    Recorded in `reports/2026-12-04-arubani-port/07-validation-to-leaderboard.md`. Spec's
+    own validation antitargets (`7uyt`, `5ut5`) were never swept, because at 14.7x hit's
+    per-call cost a 12-combination spec sweep costs more than the entire Phase 2. Since
+    2026-12-09 spec inherits a *default* rather than a selection -- hit has no measured
+    optimum to pass on. If that is ever revisited, this test changes with it.
     """
     cfg = _load(name)
     stage = (cfg.get("stage") or [{}])[0]
@@ -105,3 +117,49 @@ def test_anova_tool_refuses_a_held_out_target():
         )
         assert proc.returncode == 2, f"{target}: expected refusal, got {proc.returncode}"
         assert "not a hit validation target" in proc.stderr, proc.stderr
+
+
+# --------------------------------------------------------------------------------------
+# Added 2026-12-09. Both Phase 2 launchers carried
+# `p2_assert_frozen_config "$CONFIG" 128 32 25` while the configs held bucket_size 3000,
+# so every Phase 2 job would have aborted at its own guard, seconds in, with a message
+# accusing the config of being wrong. The tests above pin the configs to FROZEN and the
+# launchers assert the same thing at runtime -- but nothing checked that the two agreed,
+# which is how a stale literal survived four days and two machines.
+#
+# This greps the launchers rather than running them: the assertion's arguments are
+# positional shell words, and reading them is exactly what a reviewer would do.
+LAUNCHERS = (
+    "phase2_hit.slurm",
+    "phase2_spec.slurm",
+    "validate_spec.slurm",
+)
+
+
+@pytest.mark.parametrize("name", LAUNCHERS)
+def test_launcher_asserts_the_frozen_configuration(name):
+    """The frozen row, the configs and every launcher's guard must say one thing."""
+    import re
+
+    path = os.path.join(PROJECT_ROOT, "reinvent4", "slurm", name)
+    if not os.path.exists(path):
+        pytest.skip(f"{name} is not present")
+    with open(path, encoding="utf-8") as fh:
+        source = fh.read()
+
+    calls = re.findall(
+        r'^\s*p2_assert_frozen_config\s+"\$CONFIG"\s+(\S+)\s+(\S+)\s+(\S+)\s*$',
+        source,
+        re.M,
+    )
+    assert calls, f"{name} never calls p2_assert_frozen_config -- it could run any configuration"
+
+    for sigma, batch, bucket in calls:
+        got = {"sigma": sigma, "batch_size": batch, "bucket_size": bucket}
+        for key, want in FROZEN.items():
+            if got[key] == "-":
+                continue  # the launcher deliberately leaves this field unpinned
+            assert got[key] == str(want), (
+                f"{name} asserts {key}={got[key]}, but BEST_HPARAMS.md and "
+                f"reinvent4/configs/ say {want}. A Phase 2 job would abort at this guard."
+            )

@@ -1,0 +1,199 @@
+machine: slurm  (profile: reinvent4/slurm/machines/slurm.env)
+paths:   project=/home/gsimonyan/PMO-Dock scratch=/mnt/weka/gsimonyan
+python:  oracle=/mnt/weka/gsimonyan/envs/vina-oracle/bin/python
+         agent=/mnt/weka/gsimonyan/envs/reinvent4/bin/python
+
+################################################################
+# lead_m2m-463967
+################################################################
+27 runs under 1 configurations; budget 1000; exclude_lead=False; similarity_in_filter=True
+
+METRIC: top-1 docking score among molecules satisfying QED [0.60, 1.00],
+        SA [1.00, 4.00] and similarity >= 0.60; if that does not beat the seed
+        molecule's own docking score, the seed's score is reported instead.
+THIS IS the lead metric as of 2026-12-21: the per-target hit docking floor was
+dropped from the filter that day (13 of 15 seeds failed it). For the OLD rule,
+needed to compare against the published rows, see analyze_lead_grid.py.
+
+ranked by mean score over all task x seed runs, best first.
+
+ # sigma batch   dist temp bucket | runs full short |   mean +-    sd | centred +-    sd | no-improve | pass/run sim(top1)
+--------------------------------------------------------------------------------------------------------------------------
+ 1   512    32  99999  1.0   1000 |   27   27     0 |  9.770 +- 0.688 |  +0.000 +- 0.260 |    6/27    |    261.4     0.646
+
+`centred` is identically zero here: it subtracts the task mean taken over
+the roots given, and these roots hold ONE configuration, so that mean is
+the arm's own. The centred column is only meaningful across a grid.
+
+`centred` subtracts each task's own grid-wide mean before averaging, so it is
+the arm's offset from the grid in that task's units. `no-improve` counts runs
+whose best QED+SA-valid molecule did not beat the seed they started from.
+`sim(top1)` is the mean ECFP4 similarity of the molecule actually reported;
+it is >= 0.60 by construction here, since similarity is in the filter.
+
+per task, over the 1 configuration(s) above:
+  target  mol | runs full short |    mean      sd | no-improve | pass/run sim(top1) | seed ok?
+----------------------------------------------------------------------------------------------
+   5ht1b    2 |    3    3     0 |  10.767   0.153 |    0/3     |    208.0     0.627 |       NO
+    braf    0 |    3    3     0 |   9.500   0.346 |    2/3     |      2.0     0.608 |       NO
+    braf    1 |    3    3     0 |  10.133   0.416 |    0/3     |    154.7     0.666 |       NO
+    braf    2 |    3    3     0 |  10.333   0.551 |    1/3     |     57.3     0.635 |       NO
+     fa7    2 |    3    3     0 |   8.500   0.000 |    3/3     |     13.3     0.614 |       NO
+    jak2    0 |    3    3     0 |   9.200   0.200 |    0/3     |    571.3     0.671 |      yes
+    jak2    1 |    3    3     0 |   9.833   0.351 |    0/3     |    747.3     0.702 |      yes
+    jak2    2 |    3    3     0 |  10.000   0.265 |    0/3     |     21.0     0.638 |       NO
+   parp1    2 |    3    3     0 |   9.667   0.153 |    0/3     |    578.0     0.626 |       NO
+
+mean over the 9 task(s) = 9.770   sd across tasks 0.663   pooled over runs 9.770
+Tasks dock on different scales, so the across-task sd is scale spread,
+not run-to-run noise. The per-task sd columns are the noise.
+
+CAVEAT -- 7 of 9 task(s) have a SEED THAT FAILS THE FILTER, so on those the fallback
+reports a molecule the filter would reject. A run that 'scored its seed' there
+did not score a valid answer. This travels with the number; do not drop it.
+  5ht1b [2]: seed fails sa_score
+  braf [0]: seed fails qed_score
+  braf [1]: seed fails qed_score
+  braf [2]: seed fails qed_score
+  fa7 [2]: seed fails qed_score
+  jak2 [2]: seed fails qed_score
+  parp1 [2]: seed fails qed_score
+
+per-axis marginals on the centred score (mean over every run at that level):
+  sigma                512: +0.000 +- 0.260 (n=27)
+  batch_size           32: +0.000 +- 0.260 (n=27)
+  distance_threshold   99999: +0.000 +- 0.260 (n=27)
+  temperature          1.0: +0.000 +- 0.260 (n=27)
+  bucket_size          1000: +0.000 +- 0.260 (n=27)
+
+################################################################
+# lead_reinvent-436089
+################################################################
+NOTE: distance_threshold, temperature absent from these configs and shown as None. Arms are
+      NOT distinguished on those axes here.
+
+27 runs under 1 configurations; budget 1000; exclude_lead=False; similarity_in_filter=True
+
+METRIC: top-1 docking score among molecules satisfying QED [0.60, 1.00],
+        SA [1.00, 4.00] and similarity >= 0.60; if that does not beat the seed
+        molecule's own docking score, the seed's score is reported instead.
+THIS IS the lead metric as of 2026-12-21: the per-target hit docking floor was
+dropped from the filter that day (13 of 15 seeds failed it). For the OLD rule,
+needed to compare against the published rows, see analyze_lead_grid.py.
+
+ranked by mean score over all task x seed runs, best first.
+
+ # sigma batch   dist temp bucket | runs full short |   mean +-    sd | centred +-    sd | no-improve | pass/run sim(top1)
+--------------------------------------------------------------------------------------------------------------------------
+ 1   512     8     --   --   1000 |   27   27     0 |  8.848 +- 0.722 |  -0.000 +- 0.042 |   24/27    |      0.3     0.961
+
+`centred` is identically zero here: it subtracts the task mean taken over
+the roots given, and these roots hold ONE configuration, so that mean is
+the arm's own. The centred column is only meaningful across a grid.
+
+`centred` subtracts each task's own grid-wide mean before averaging, so it is
+the arm's offset from the grid in that task's units. `no-improve` counts runs
+whose best QED+SA-valid molecule did not beat the seed they started from.
+`sim(top1)` is the mean ECFP4 similarity of the molecule actually reported;
+it is >= 0.60 by construction here, since similarity is in the filter.
+
+per task, over the 1 configuration(s) above:
+  target  mol | runs full short |    mean      sd | no-improve | pass/run sim(top1) | seed ok?
+----------------------------------------------------------------------------------------------
+   5ht1b    2 |    3    3     0 |   9.800   0.000 |    3/3     |      0.0       nan |       NO
+    braf    0 |    3    3     0 |   9.300   0.000 |    3/3     |      0.0       nan |       NO
+    braf    1 |    3    3     0 |   9.400   0.000 |    3/3     |      0.0       nan |       NO
+    braf    2 |    3    3     0 |   9.800   0.000 |    3/3     |      0.0       nan |       NO
+     fa7    2 |    3    3     0 |   8.500   0.000 |    3/3     |      0.0       nan |       NO
+    jak2    0 |    3    3     0 |   7.700   0.000 |    3/3     |      1.0     1.000 |      yes
+    jak2    1 |    3    3     0 |   8.333   0.153 |    0/3     |      1.0     1.000 |      yes
+    jak2    2 |    3    3     0 |   8.600   0.000 |    3/3     |      0.0       nan |       NO
+   parp1    2 |    3    3     0 |   8.200   0.000 |    3/3     |      0.3     0.727 |       NO
+
+mean over the 9 task(s) = 8.848   sd across tasks 0.751   pooled over runs 8.848
+Tasks dock on different scales, so the across-task sd is scale spread,
+not run-to-run noise. The per-task sd columns are the noise.
+
+CAVEAT -- 7 of 9 task(s) have a SEED THAT FAILS THE FILTER, so on those the fallback
+reports a molecule the filter would reject. A run that 'scored its seed' there
+did not score a valid answer. This travels with the number; do not drop it.
+  5ht1b [2]: seed fails sa_score
+  braf [0]: seed fails qed_score
+  braf [1]: seed fails qed_score
+  braf [2]: seed fails qed_score
+  fa7 [2]: seed fails qed_score
+  jak2 [2]: seed fails qed_score
+  parp1 [2]: seed fails qed_score
+
+per-axis marginals on the centred score (mean over every run at that level):
+  sigma                512: -0.000 +- 0.042 (n=27)
+  batch_size           8: -0.000 +- 0.042 (n=27)
+  distance_threshold   None: -0.000 +- 0.042 (n=27)
+  temperature          None: -0.000 +- 0.042 (n=27)
+  bucket_size          1000: -0.000 +- 0.042 (n=27)
+
+################################################################
+# lead_reinvent_s128b32-442598
+################################################################
+NOTE: distance_threshold, temperature absent from these configs and shown as None. Arms are
+      NOT distinguished on those axes here.
+
+27 runs under 1 configurations; budget 1000; exclude_lead=False; similarity_in_filter=True
+
+METRIC: top-1 docking score among molecules satisfying QED [0.60, 1.00],
+        SA [1.00, 4.00] and similarity >= 0.60; if that does not beat the seed
+        molecule's own docking score, the seed's score is reported instead.
+THIS IS the lead metric as of 2026-12-21: the per-target hit docking floor was
+dropped from the filter that day (13 of 15 seeds failed it). For the OLD rule,
+needed to compare against the published rows, see analyze_lead_grid.py.
+
+ranked by mean score over all task x seed runs, best first.
+
+ # sigma batch   dist temp bucket | runs full short |   mean +-    sd | centred +-    sd | no-improve | pass/run sim(top1)
+--------------------------------------------------------------------------------------------------------------------------
+ 1   128    32     --   --   1000 |   27   27     0 |  8.833 +- 0.735 |  +0.000 +- 0.082 |   25/27    |      0.2     1.000
+
+`centred` is identically zero here: it subtracts the task mean taken over
+the roots given, and these roots hold ONE configuration, so that mean is
+the arm's own. The centred column is only meaningful across a grid.
+
+`centred` subtracts each task's own grid-wide mean before averaging, so it is
+the arm's offset from the grid in that task's units. `no-improve` counts runs
+whose best QED+SA-valid molecule did not beat the seed they started from.
+`sim(top1)` is the mean ECFP4 similarity of the molecule actually reported;
+it is >= 0.60 by construction here, since similarity is in the filter.
+
+per task, over the 1 configuration(s) above:
+  target  mol | runs full short |    mean      sd | no-improve | pass/run sim(top1) | seed ok?
+----------------------------------------------------------------------------------------------
+   5ht1b    2 |    3    3     0 |   9.800   0.000 |    3/3     |      0.0       nan |       NO
+    braf    0 |    3    3     0 |   9.300   0.000 |    3/3     |      0.0       nan |       NO
+    braf    1 |    3    3     0 |   9.400   0.000 |    3/3     |      0.0       nan |       NO
+    braf    2 |    3    3     0 |   9.800   0.000 |    3/3     |      0.0       nan |       NO
+     fa7    2 |    3    3     0 |   8.500   0.000 |    3/3     |      0.0       nan |       NO
+    jak2    0 |    3    3     0 |   7.733   0.058 |    2/3     |      1.0     1.000 |      yes
+    jak2    1 |    3    3     0 |   8.167   0.289 |    2/3     |      1.0     1.000 |      yes
+    jak2    2 |    3    3     0 |   8.600   0.000 |    3/3     |      0.0       nan |       NO
+   parp1    2 |    3    3     0 |   8.200   0.000 |    3/3     |      0.0       nan |       NO
+
+mean over the 9 task(s) = 8.833   sd across tasks 0.761   pooled over runs 8.833
+Tasks dock on different scales, so the across-task sd is scale spread,
+not run-to-run noise. The per-task sd columns are the noise.
+
+CAVEAT -- 7 of 9 task(s) have a SEED THAT FAILS THE FILTER, so on those the fallback
+reports a molecule the filter would reject. A run that 'scored its seed' there
+did not score a valid answer. This travels with the number; do not drop it.
+  5ht1b [2]: seed fails sa_score
+  braf [0]: seed fails qed_score
+  braf [1]: seed fails qed_score
+  braf [2]: seed fails qed_score
+  fa7 [2]: seed fails qed_score
+  jak2 [2]: seed fails qed_score
+  parp1 [2]: seed fails qed_score
+
+per-axis marginals on the centred score (mean over every run at that level):
+  sigma                128: +0.000 +- 0.082 (n=27)
+  batch_size           32: +0.000 +- 0.082 (n=27)
+  distance_threshold   None: +0.000 +- 0.082 (n=27)
+  temperature          None: +0.000 +- 0.082 (n=27)
+  bucket_size          1000: +0.000 +- 0.082 (n=27)

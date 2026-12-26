@@ -11,6 +11,7 @@ import multiprocessing
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from shutil import rmtree
@@ -232,17 +233,49 @@ class DockingOracle:
                     )
 
     def _make_temp_dir(self):
+        """Scratch for this oracle's ligand/dock files.
+
+        `DOCKING_TMP_DIR` wins; otherwise scratch goes under `OUT_DIR`, beside the run's
+        own results, which is what every launcher in this repo arranges.
+
+        CORRECTED 2026-12-09. This used to read `os.environ.get("OUT_DIR", "/tmp")` and
+        then build `<base>/tmp/<timestamp>/tmp<i>`. With OUT_DIR unset that is a FIXED
+        path, `/tmp/tmp`, under a world-writable root -- so the first user on a node to
+        create it owns it and every other user gets EACCES for as long as the node lives.
+        That is what happened to job 432161 on gpu08: all eleven receptors failed to
+        initialize with "[Errno 13] Permission denied: '/tmp/tmp/...'".
+
+        Two things are fixed here. Without OUT_DIR we now use `tempfile.mkdtemp`, which
+        creates a uniquely-named 0700 directory and cannot be squatted. With OUT_DIR set
+        -- every launcher, so the common path is unchanged -- a failure to create the
+        directory now raises an error that names the three variables that control it,
+        instead of surfacing as a bare PermissionError on a path the caller never chose.
+        """
         base = os.environ.get("DOCKING_TMP_DIR")
         if base:
             os.makedirs(base, exist_ok=True)
             return base
-        out = os.environ.get("OUT_DIR", "/tmp")
+
+        out = os.environ.get("OUT_DIR")
+        if not out:
+            # NOT a fixed path under a shared root. See the note above.
+            return tempfile.mkdtemp(prefix="pmo-dock-")
+
         t = time.time()
         i = 0
         while True:
             tmp = os.path.join(out, "tmp", f"{t:.4f}", f"tmp{i}")
             if not os.path.exists(tmp):
-                os.makedirs(tmp, exist_ok=True)
+                try:
+                    os.makedirs(tmp, exist_ok=True)
+                except OSError as exc:
+                    raise RuntimeError(
+                        f"docking scratch could not be created at {tmp!r}: {exc}. "
+                        f"It is built from OUT_DIR={out!r}; set OUT_DIR to a writable "
+                        f"directory, or set DOCKING_TMP_DIR to override the location "
+                        f"entirely. With neither set, a private temporary directory is "
+                        f"used instead."
+                    ) from exc
                 return tmp
             i += 1
 

@@ -12,6 +12,14 @@
 #   batch_size -- the key knob under a tight budget: a smaller batch buys more gradient
 #                 steps per oracle call, which is exactly what REINVENT4 lacks relative
 #                 to saturn's augmentation rounds.
+#                 OUTCOME 2026-12-09: this prediction did not hold. Over 360 runs (jobs
+#                 426193/426194/426195, seeds 0-9) batch_size is not significant
+#                 (F=3.49, p=0.0625) and the point estimate favours the LARGER batch,
+#                 1.019x for 64 over 32 -- the opposite of what is argued above. The
+#                 3-seed sweep found the predicted direction at p=0.032; it reversed.
+#                 The rationale is kept because it is why the axis was swept, not
+#                 because it was right. See
+#                 reports/2026-12-08-yerevann-port/07-hit-sweep-at-ten-seeds.md.
 #   diversity_filter.bucket_size -- whether the scaffold filter fires AT ALL, not which
 #                 filter fires. 25 is upstream's example value and fills early; 3000 is
 #                 the oracle budget, so the bucket can never fill and the filter degrades

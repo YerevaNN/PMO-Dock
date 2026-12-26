@@ -1,0 +1,46 @@
+{
+ "provenance": {
+  "roots": [
+   "/mnt/weka/gsimonyan/results/sweeps/lead-reinvent-435534/shard-*",
+   "/mnt/weka/gsimonyan/results/sweeps/lead-reinvent-436257/shard-*"
+  ],
+  "n_shards": 24,
+  "n_runs": 432,
+  "n_short_runs": 0,
+  "n_arms": 24,
+  "n_tasks": 6,
+  "budget": 1000,
+  "n_molecules": 431712,
+  "n_lead_rows_excluded": 288,
+  "task_name": "lead.sim_06",
+  "trend_bins": 20
+ },
+ "jobs": "435534 436257",
+ "render_job": "437408",
+ "rendered": "2026-12-10",
+ "marginal": {
+  "qed_score": 233046,
+  "sa_score": 395876,
+  "docking_score": 83465,
+  "similarity_score": 1
+ },
+ "n_all_pass": 0,
+ "cascade": [
+  {
+   "after": "qed_score",
+   "n": 233046
+  },
+  {
+   "after": "sa_score",
+   "n": 220183
+  },
+  {
+   "after": "docking_score",
+   "n": 28609
+  },
+  {
+   "after": "similarity_score",
+   "n": 0
+  }
+ ]
+}

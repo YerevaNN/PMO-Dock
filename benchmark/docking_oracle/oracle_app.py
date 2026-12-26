@@ -36,18 +36,41 @@ oracles = {}
 TARGETS = sorted(TARGET_BOX.keys())
 
 
+# Why a target failed to initialize, so /health can say so instead of only omitting it.
+init_failures: dict[str, str] = {}
+
+
 def initialize_oracles(exhaustiveness=None):
     global oracles
     if exhaustiveness is not None:
         print(f"Initializing oracles with exhaustiveness={exhaustiveness}")
+    init_failures.clear()
     for target in TARGETS:
         try:
             oracles[target] = DockingOracle(target, exhaustiveness)
             print(f"Initialized {target} oracle")
         except Exception as e:
+            init_failures[target] = f"{type(e).__name__}: {e}"
             print(f"Error initializing {target}: {e}")
             traceback.print_exc()
     print(f"Oracle service ready: {len(oracles)} targets initialized")
+
+    # ADDED 2026-12-09. This loop swallows a per-target failure on purpose -- one bad
+    # receptor should not deny the other ten -- but when EVERY target fails it used to
+    # serve anyway, and /health answered 200 because it reports the process, not the
+    # receptors. Job 432161 drove such an oracle for three seconds and recorded 160 HTTP
+    # 400s per load point as throughput data: 14,311 calls/s from an oracle that had
+    # nothing loaded. An empty oracle can serve no request it will ever be sent, so it
+    # refuses to start instead, where the launchers' existing "oracle died during
+    # startup" gate catches it.
+    if not oracles:
+        detail = "\n".join(f"  {t}: {why}" for t, why in sorted(init_failures.items()))
+        raise RuntimeError(
+            "refusing to serve: 0 of "
+            f"{len(TARGETS)} targets initialized. Every receptor failed:\n{detail}\n"
+            "A common cause is docking scratch: it is built under OUT_DIR (or "
+            "DOCKING_TMP_DIR). See DockingOracle._make_temp_dir."
+        )
 
 
 @app.route("/health", methods=["GET"])
@@ -55,8 +78,13 @@ def health():
     repeats, agg = antitarget_dock_settings()
     return jsonify(
         {
-            "status": "healthy",
+            # "healthy" means the process is up AND at least one receptor loaded;
+            # initialize_oracles refuses to start with none. `failed_targets` is here so a
+            # caller can tell a PARTIAL failure from a complete load without reading the
+            # oracle's log -- the case /health could not previously express.
+            "status": "healthy" if not init_failures else "degraded",
             "initialized_targets": list(oracles.keys()),
+            "failed_targets": dict(sorted(init_failures.items())),
             "antitarget_receptors": sorted(ANTITARGET_RECEPTORS),
             "antitarget_dock_repeats": repeats,
             "antitarget_dock_agg": agg,
