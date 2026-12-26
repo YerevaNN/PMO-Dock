@@ -1,6 +1,6 @@
 """Where the docking oracle puts its scratch, and what happens when it cannot.
 
-Pins the fix for the defect job 432161 hit on gpu08, where every one of the eleven
+Pins the fix for the defect seen on gpu08, where every one of the eleven
 receptors failed to initialize with::
 
     Error initializing 7uyt: [Errno 13] Permission denied: '/tmp/tmp/1796844660.6822'
@@ -69,7 +69,7 @@ def test_default_scratch_is_not_a_fixed_path_under_a_shared_root():
     assert not str(got).startswith(str(shared)), (
         f"scratch landed at {got}, under the fixed shared path {shared}. Any other "
         "account on the node can own that directory and lock this one out -- which is "
-        "exactly what happened on gpu08 in job 432161."
+        "exactly what happened on gpu08."
     )
 
 

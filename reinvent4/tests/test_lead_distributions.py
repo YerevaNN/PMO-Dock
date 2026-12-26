@@ -94,7 +94,7 @@ def test_the_fast_lead_exclusion_matches_the_exhaustive_one(tmp_path):
 def test_the_lead_is_excluded_however_it_is_spelled(tmp_path):
     """The history stores REINVENT's canonical SMILES, not the actives file's string.
 
-    This is the artefact of job 436060 in its own right: matching raw strings leaves the
+    This is the artefact in its own right: matching raw strings leaves the
     lead in, at similarity 1.0, in exactly the runs that have inception.
     """
     pytest.importorskip("rdkit")

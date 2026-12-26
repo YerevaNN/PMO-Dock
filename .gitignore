@@ -109,3 +109,4 @@ reports/
 *.slurm
 .claude/
 BEST_HPARAMS.md
+CLAUDE.md

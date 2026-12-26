@@ -69,7 +69,7 @@ def test_bucket_size_is_at_least_the_budget_so_the_filter_stays_inert(name):
     This is the *reason* the null on `bucket_size` is safe to act on: at 3000 the
     diversity filter is inert by construction, so freezing it costs nothing even though
     the sweep could not distinguish it from 25. A value below the budget would make the
-    filter live again and silently reintroduce the hazard job 500292 was blind to.
+    filter live again and silently reintroduce the hazard the first sweep was blind to.
     """
     from benchmark.splits import HIT_BUDGET, SPEC_BUDGET
 

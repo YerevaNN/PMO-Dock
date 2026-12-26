@@ -3,7 +3,7 @@
 Background. `reinvent.prior` is a 34-token de-novo RNN vocabulary with no stereocentre
 and no charged-atom tokens. REINVENT4 validates every inception seed against it and
 RAISES rather than skipping (`runmodes/RL/memories/inception.py:129`), so a lead whose
-SMILES needs a token the prior does not have cannot be run at all. Job 427588 lost 3 of
+SMILES needs a token the prior does not have cannot be run at all. An early pilot lost 3 of
 the 6 lead VALIDATION tasks to exactly this.
 
 This tool answers the question the pilot left open (`06-...md`, open decision 2): does the

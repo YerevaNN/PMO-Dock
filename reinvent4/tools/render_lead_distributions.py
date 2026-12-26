@@ -3,7 +3,7 @@
 
     python reinvent4/tools/render_lead_distributions.py \
         --figures /mnt/weka/$USER/results/lead-dist/figures.json \
-        --jobs '435534 436257' --render-job 436700 \
+        --jobs '<jobid> <jobid>' --render-job <jobid> \
         --out reports/2026-12-08-yerevann-port/14-lead-distributions.html
 
 Every number and every bar on the page comes from the JSON `lead_distributions.py`

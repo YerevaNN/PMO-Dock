@@ -1,6 +1,6 @@
 """A run must spend its whole oracle budget, and a run that does not must say so.
 
-Job 500401 screened the six lead validation tasks at budget 1000 and **every run stopped
+A screen of the six lead validation tasks at budget 1000 found **every run stopped
 early**: 164, 194, 320, 409, 517 and 543 oracle calls against the 1000 the benchmark
 specifies -- 16% to 54%, varying 3.3x between tasks. All six exited 0. Nothing in the
 runner, the logs or `history.csv` said anything was wrong; the files simply had fewer rows
@@ -26,7 +26,7 @@ from reinvent4.runner_common import (
     set_budget,
 )
 
-# Unique molecules per sampled batch, measured per task on job 500401 at batch_size 32,
+# Unique molecules per sampled batch, measured per task at batch_size 32,
 # temperature 0.8, distance_threshold 100 -- the most duplication-prone corner of the grid.
 MEASURED_UNIQUE_PER_STEP = {
     "parp1 mol 0": 543 / 640,

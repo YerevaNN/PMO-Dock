@@ -91,7 +91,7 @@ def score_run(path: str, target: str, start_idx: int, floor: str = FLOOR_HIT,
       `HIT_DOCKING_THRESHOLDS` -- `parp1` 10.00, `fa7` 8.50, `5ht1b` 8.7845.
     - `"seed"` uses the seed molecule's own recorded docking score instead. This is NOT
       the benchmark metric and must never be reported as one. It exists because no lead
-      seed in this benchmark clears its own target's hit floor (measured, job 437378), so
+      seed in this benchmark clears its own target's hit floor (measured), so
       the default rule asks a lead run to beat a bar its own starting molecule fails. The
       seed floor asks the narrower question the task name suggests: did the agent IMPROVE
       on the molecule it was given, while staying similar to it?

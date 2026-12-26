@@ -1,6 +1,6 @@
 """`score_lead_qedsa.py`: the filter it applies, and the leak guard that protects it.
 
-This file scores the rule the user specified on 2026-12-19 -- top-1 docking among
+This file scores the benchmark's lead rule -- top-1 docking among
 molecules satisfying QED, SA and similarity, with the per-target hit DOCKING floor
 deliberately dropped and the seed's own docking score as a floor. Two things about it
 can go wrong silently and are pinned here.
@@ -13,7 +13,7 @@ can go wrong silently and are pinned here.
    similarity are present.
 
 2. THE GUARD. This file was written for validation sweeps, and on 2026-12-19 it was
-   pointed at a Phase 2 root as well (job 464226). Without `--require-test-split` it
+   pointed at a Phase 2 root as well. Without `--require-test-split` it
    will happily average a validation task into a held-out number. That flag is the
    mirror of `score_lead_phase2.py`'s guard and must refuse, not warn.
 """
@@ -213,7 +213,7 @@ def test_the_filter_keys_match_what_the_scorer_actually_applies():
 
 
 def test_seed_qualifies_is_false_for_a_known_low_qed_seed():
-    """`fa7` [2]'s seed has QED 0.156 against a 0.60 minimum (job 471622). A regression
+    """`fa7` [2]'s seed has QED 0.156 against a 0.60 minimum. A regression
     that silently passed every seed would make the caveat disappear from every table."""
     from benchmark.lead_seed_vs_constraints import seed_qualifies
 
@@ -235,7 +235,7 @@ def test_by_task_marks_a_task_whose_seed_fails_the_filter(tmp_path):
 
 # --- attributing the win, added 2026-12-24 -------------------------------------------
 #
-# Job 487250 found that all 42 "improvements" the REINVENT RNN records on lead -- 37 on
+# All 42 "improvements" the REINVENT RNN records on lead -- 37 on
 # the validation grid, 3 and 2 on the two Phase 2 roots -- are the SEED re-docking above
 # its stored reference score, and none is a molecule the RNN generated. Before that the
 # table printed only `no-improve`, whose complement reads as "the model found something"
@@ -274,7 +274,7 @@ def test_a_win_by_a_generated_molecule_is_earned(tmp_path):
 def test_a_win_by_the_seed_itself_is_not_earned(tmp_path):
     """The seed, resampled from replay and re-docked 0.5 above its reference. The score
     beats `seed_ds` so the run is `improved`, but nothing was generated -- this is the
-    shape of all 42 RNN improvements in job 487250, and it must not read as a result."""
+    shape of all 42 recorded RNN improvements, and it must not read as a result."""
     from benchmark.actives_loader import lead_seed_ds
 
     d = _fake_run(tmp_path, "braf", 0, 0)

@@ -8,7 +8,7 @@ seed's own docking score if nothing qualifies". That fallback is only coherent i
 seed itself qualifies -- otherwise the metric reports a value its own filter rejects,
 and every method that fails to clear the bar by a wide margin scores identically.
 
-MEASURED 2026-12-19 (jobs 464229, 464241, 464244), with the per-target DOCKING FLOOR in
+MEASURED with the per-target DOCKING FLOOR in
 the filter: 13 of the 15 lead tasks had a seed below their own floor, `5ht1b` [0] by
 4.3 kcal/mol. That finding is why the floor was dropped from the lead filter on
 2026-12-21 at the user's instruction: the task is now "optimise docking as far as you

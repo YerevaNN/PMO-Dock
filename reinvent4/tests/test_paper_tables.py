@@ -332,7 +332,7 @@ def test_every_published_row_covers_every_column():
 # Until 2026-12-26 this tool scored lead through `analyze_lead_screen.score_run`, whose
 # default applies the per-target HIT docking floor. The 2026-12-21 metric change removed
 # that floor and the tool had not followed, so the emitted row was computed with a filter
-# the benchmark no longer has. Job 504826 measured the gap on real runs
+# the benchmark no longer has. The gap was measured on real runs
 # instead of 9.7704, seven of its 27 runs forced into fallback by a bar their own seed
 # molecules do not clear. These tests fail if the floor comes back.
 
@@ -439,7 +439,7 @@ def test_the_two_lead_scorers_agree_on_the_score(tmp_path):
     `score_lead_qedsa.score_run_qedsa` filters on QED/SA/similarity, takes the max and
     falls back to the seed. `analyze_lead_screen.score_run(floor="seed")` adds
     `docking >= seed_ds` to the filter and takes the max. Both equal
-    `max(seed_ds, best passer)`. Job 471684 compared them on all 81 lead Phase 2 runs
+    `max(seed_ds, best passer)`. They were compared on all 81 lead Phase 2 runs
     and found no disagreement; that was a one-off, and this is the pin.
     """
     from benchmark.actives_loader import lead_seed_smiles

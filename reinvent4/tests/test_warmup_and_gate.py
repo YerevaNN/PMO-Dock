@@ -285,7 +285,7 @@ def test_upstream_tanimoto_component_is_NOT_interchangeable_with_ours():
     REINVENT4's TanimotoSimilarity returns unfolded fingerprints even at radius 2 with
     neither counts nor features; the benchmark folds to 2048 bits. They agree where
     molecules are genuinely similar and disagree in the near-zero tail, where folding
-    collisions manufacture similarity out of nothing. Measured on job 500441.
+    collisions manufacture similarity out of nothing. Measured.
     """
     similarity = pytest.importorskip(
         "reinvent_plugins.components.RDKit.comp_similarity",
@@ -317,7 +317,7 @@ def test_generated_warmup_config_validates_against_upstream():
 def test_warmup_scoring_survives_reinvent4s_own_param_collection():
     """Build the warm-up stage the way REINVENT4 does, not the way we hope it does.
 
-    REGRESSION, job 426165. Every other test in this file constructs a component by
+    REGRESSION. Every other test in this file constructs a component by
     calling ``Parameters(lead_smiles=[LEAD])`` directly, which skips the one step that
     was broken: ``reinvent.scoring.config.collect_params`` appends ONE ENTRY PER ENDPOINT
     into a list per key, so a scalar in the config arrives at the component as the

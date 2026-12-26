@@ -1,6 +1,6 @@
 """Which stage of the docking oracle fails to reproduce at a fixed seed?
 
-Job 500325 docked 16 fixed ligands with `seed=0` twice at identical settings and the two
+Docking 16 fixed ligands with `seed=0` twice at identical settings gave two
 runs disagreed on 11/16 molecules on parp1 and 6/16 on 6nzp (mean ~0.15, max 1.5
 kcal/mol). `--cpu` was ruled out there -- the treatment effect sat entirely inside the
 control noise -- and filename collisions were ruled out by construction (ligand files are
@@ -28,7 +28,7 @@ Usage (see benchmark/slurm/probe_oracle_determinism.slurm):
       python benchmark/tests/probe_oracle_determinism.py e2e    [repeats]
 
 Molecule set is the same 16 as benchmark/tests/probe_num_cpu_dock.py, so magnitudes are
-directly comparable with job 500325.
+directly comparable with the earlier measurement.
 """
 
 from __future__ import annotations

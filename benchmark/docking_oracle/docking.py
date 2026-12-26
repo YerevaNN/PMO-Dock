@@ -73,8 +73,8 @@ def _aggregate_antitarget_affinities(runs: list[list[float]], agg: str) -> list[
 # --- 3D geometry backend ----------------------------------------------------------
 #
 # `gen_3d` is the oracle's only unseeded stage, and it was the reason the oracle did not
-# reproduce at a fixed seed (job 500325: 11/16 molecules disagreed between two identical
-# parp1 runs, up to 1.5 kcal/mol). Job 500350 isolated it: with the .mol held fixed,
+# reproduce at a fixed seed (11 of 16 molecules disagreed between two identical
+# parp1 runs, up to 1.5 kcal/mol). It was isolated: with the .mol held fixed,
 # qvina02 at `--seed 0` reproduced exactly, 0/16 moved on both parp1 (exhaustiveness 1)
 # and 6nzp (exhaustiveness 8, --cpu 2).
 #
@@ -242,7 +242,7 @@ class DockingOracle:
         then build `<base>/tmp/<timestamp>/tmp<i>`. With OUT_DIR unset that is a FIXED
         path, `/tmp/tmp`, under a world-writable root -- so the first user on a node to
         create it owns it and every other user gets EACCES for as long as the node lives.
-        That is what happened to job 432161 on gpu08: all eleven receptors failed to
+        That is what happened on gpu08: all eleven receptors failed to
         initialize with "[Errno 13] Permission denied: '/tmp/tmp/...'".
 
         Two things are fixed here. Without OUT_DIR we now use `tempfile.mkdtemp`, which

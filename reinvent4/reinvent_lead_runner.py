@@ -207,7 +207,7 @@ def main() -> None:
                         # inception.py:129 RAISES rather than skipping one it cannot
                         # tokenize -- so this choice decides whether the run starts at
                         # all. See reinvent4/inception_seed.py for the rule and the
-                        # measurements behind it (job 435135).
+                        # measurements behind it.
                         seed_smiles, disposition, missing = inception_seed_for(
                             lead, prior_path(cfg["parameters"]["prior_file"])
                         )
@@ -288,7 +288,7 @@ def main() -> None:
     logging.info("Completed %d jobs, %d failed", len(jobs), failed)
 
     # A run that stops early exits 0 and writes a plausible history.csv, so the
-    # only way to catch it is to count the rows. Job 500401 produced six such runs -- at
+    # only way to catch it is to count the rows. A screen produced six such runs -- at
     # 16-54% of budget -- without one error between them.
     short = [
         c

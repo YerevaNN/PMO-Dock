@@ -3,7 +3,7 @@
 
     python reinvent4/tools/render_lead_similarity.py \
         --figures /mnt/weka/$USER/results/lead-sim/figures.json \
-        --jobs '435534 436257 436089' --render-job 439100 \
+        --jobs '<jobid> <jobid> <jobid>' --render-job <jobid> \
         --out reports/2026-12-08-yerevann-port/17-lead-similarity-by-task.html
 
 Reads the JSON and nothing else. Every number, bar and cell on the page comes from the
@@ -437,7 +437,7 @@ def render(fig, *, jobs, render_job, out_path):
     # ---------- marginals ----------------------------------------------------
     w("<h2>By hyperparameter</h2>")
     w('<p>Each axis collapsed over the other two and over all six tasks. This is the '
-      'same data as the ANOVA of job 436625, shown as distributions rather than as an '
+      'same data as the ANOVA, shown as distributions rather than as an '
       'F test.</p>')
     for axis, nice in (("sigma", "&sigma;"), ("batch_size", "batch_size"),
                        ("bucket_size", "bucket_size")):
@@ -543,7 +543,7 @@ def render(fig, *, jobs, render_job, out_path):
       'those it arrived with a drug-like, synthesisable molecule that docked a fifth of '
       'a unit short. That is a different failure from the one the pooled distributions '
       'suggest, and it is the reason this page is broken out by task. Attribution from '
-      'jobs 439035 and 440934.</div>')
+      'the paired similarity runs.</div>')
     w('<p><b>It does not show</b> where in a run a molecule appeared, beyond the '
       f'first-{prov["drift_n"]} / last-{prov["drift_n"]} drift in the hyperparameter '
       'table. It does not show the other three constraints; those are in '

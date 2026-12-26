@@ -1,9 +1,9 @@
 """The docking oracle's one unseeded stage, and the backend that pins it.
 
-Background. The oracle did not reproduce at a fixed seed. Job 500325 ran 16 fixed
+Background. The oracle did not reproduce at a fixed seed. Running 16 fixed
 ligands through ``predict(seed=0)`` twice at identical settings and the two runs
 disagreed on 11/16 molecules on parp1 and 6/16 on 6nzp, by a mean of ~0.15 and up to
-1.5 kcal/mol. Job 500350 split that across the two candidate stages:
+1.5 kcal/mol. That was split across the two candidate stages:
 
 * ``obabel --gen3D`` -- three repeats on the same 16 SMILES gave bit-identical
   coordinates for only **3 of 16**, mean worst-atom displacement 6.5 A.
@@ -48,7 +48,7 @@ from benchmark.docking_oracle import docking as dk
 
 # Flexible molecules on purpose: a conformer search needs rotatable bonds to vary over,
 # so a rigid molecule would pass a reproducibility test by accident. All four are from
-# the 16 that jobs 500325 and 500350 measured.
+# the 16 that were measured.
 SMI = "CC(C)NCC(O)COc1cccc2ccccc12"  # propranolol, 6 rotatable bonds
 FLEXIBLE = [
     SMI,
@@ -200,7 +200,7 @@ def test_bare_obabel_is_not_reproducible(monkeypatch, tmp_path):
     backend switch, the report, the recommendation -- may no longer be needed.
 
     Asserted over the set, not per molecule: the default does land on the same conformer
-    for some molecules by chance (job 500350 saw 3 of 16 repeat exactly), so a
+    for some molecules by chance (3 of 16 repeated exactly when measured), so a
     per-molecule assertion would be flaky.
     """
     monkeypatch.setenv("DOCKING_GEN3D_BACKEND", "obabel")

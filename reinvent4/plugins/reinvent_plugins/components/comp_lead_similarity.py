@@ -1,7 +1,7 @@
 """Tanimoto similarity to the lead, computed with the BENCHMARK's fingerprint.
 
 REINVENT4 ships its own ``TanimotoSimilarity`` component, and it is not interchangeable
-with this one. Measured on job 500441: upstream, asked for radius 2 with neither counts
+with this one. Measured: upstream, asked for radius 2 with neither counts
 nor features, returns UNFOLDED sparse fingerprints, while the benchmark's reward and the
 leaderboard metric use ``GetMorganFingerprintAsBitVect(mol, 2, 2048)`` -- folded to 2048
 bits. Folding collides bits, so the two disagree:

@@ -10,9 +10,8 @@
         --json rows.json
 
 The paper reports the same 25 tasks three times, under three different hyperparameter
-selection rules. This file implements the three rules over the grids this project has
-already run, so our row is produced by the paper's protocol rather than by whichever
-number happened to be at hand.
+selection rules. This file implements all three over the grids this project has run, so
+the row is produced by the paper's protocol rather than by whichever number was at hand.
 
     Figure 2  validation, LEAVE-ONE-OUT selection. For validation task t, the
               configuration is the one maximising the mean over the OTHER validation
@@ -26,51 +25,37 @@ number happened to be at hand.
               one maximising t's own score -- the paper's "extended oracle-call regime",
               a ceiling rather than a protocol.
 
-Figures 2 and 4 are read off the validation grids. Figure 3 needs runs that were made at
-the selected configuration, which is why this file does not merely read the Phase 2 trees
-but CHECKS them: a test tree whose `config.json` is not the configuration the validation
-grid selects is refused. That check is the whole content of "hyperparameters selected per
-Section 3.3", and nothing else in this repo performs it.
+Figures 2 and 4 are read off the validation grids. Figure 3 needs runs made AT the
+selected configuration, which is why this file does not merely read the Phase 2 trees
+but checks them: a test tree whose `config.json` is not the configuration the validation
+grid selects is refused. That check is the whole content of "hyperparameters selected
+per Section 3.3", and nothing else in this repo performs it.
 
 **No metric is defined here.** Hit and spec go through `score_phase2.score_run`, lead
-through `score_lead_qedsa.score_run_qedsa` -- the same two functions the leaderboard
-numbers are computed with. The only arithmetic this file adds is the mean over seeds,
-the mean over tasks, and the argmax.
+through `score_lead_qedsa.score_run_qedsa` -- the same functions the leaderboard numbers
+are computed with. The only arithmetic added is the mean over seeds, the mean over
+tasks, and the argmax.
 
-THE LEAD SCORER CHANGED 2026-12-26. It was `analyze_lead_screen.score_run`, whose
-default `floor="hit"` applies the per-target HIT docking floor -- `parp1` 10.00, `fa7`
-8.50, `5ht1b` 8.7845 -- on top of QED, SA and similarity. The 2026-12-21 metric change
-removed that floor, and this file had not followed. Job 504826 measured the cost on the
-the lead Phase 2 roots: the RNN row moved 8.8111 -> 8.8370.
-moved 9.5000 -> 9.7704**, seven of its 27 runs having been forced into fallback by a bar
-their own seed molecules do not clear. `parp1` [2] lost about 1.5 kcal/mol on all three
-seeds that way.
+The lead scorer applies QED, SA and similarity without the per-target hit docking floor.
+The superseded rule, with the floor in, is still computed as `paper_rule_test`: the rows
+in `benchmark/paper_figure_rows.json` were produced that way, so it is the only number
+comparable with them. It is reported and never selected on.
 
-The superseded rule is still computed, as `paper_rule_test` -- the published rows in
-`benchmark/paper_figure_rows.json` were produced with the floor in, so that is the only
-number comparable with them. It is reported and never selected on.
-
-TWO ROWS, NOT ONE. `--method` labels the row. Since 2026-12-26 REINVENT4 enters the
-leaderboard under `--method`; every root argument is optional, so a one-family row is one
-invocation with `--lead-validation` and `--lead-test` alone.
+`--method` labels the row. Every root argument is optional, so a one-family row is a
+single invocation with `--lead-validation` and `--lead-test` alone.
 
 WHAT A LEAD CELL IS MADE OF IS PRINTED BESIDE IT. `attribution_{validation,test}` splits
 every run into `earned` (a molecule the generator produced beat the seed), `seed_win`
-(the seed itself was resampled and re-docked above its own stored reference) and
-`no_improve` (the run reported its seed's score). The counts partition the runs. Without
-them a cell reading 8.848 with `earned 0` is indistinguishable from one a model earned,
-and on the REINVENT RNN that is exactly the case: 42 of 42 recorded improvements were
-the seed re-docking (job 487250).
+(the seed was resampled and re-docked above its own stored reference) and `no_improve`
+(the run reported its seed's score). Without them a cell reading 8.848 with `earned 0`
+is indistinguishable from one a model earned -- and on the REINVENT RNN that is exactly
+the case: 42 of 42 recorded improvements were the seed re-docking.
 
-TIES ARE NOT HIDDEN. On lead every configuration scores identically, because every run
-falls back to its seed molecule's docking score, so "the argmax" is a 24-way tie and an
-argmax reported without that fact would read as a selection that was never made. Every
-selection records how many configurations tied and the spread of the reported value
-across the tied set; when that spread is zero the tie-break cannot have changed a number,
-and the output says so.
-
-Units follow the paper: hit is a FRACTION of the budget, where `metric_hit_rate` returns
-a percent. The percent is kept in the JSON beside it.
+TIES ARE NOT HIDDEN. Where every configuration scores identically, "the argmax" is a
+24-way tie, and an argmax reported without that fact would read as a selection that was
+never made. Every selection records how many configurations tied and the spread of the
+reported value across the tied set; when that spread is zero the tie-break cannot have
+changed a number, and the output says so.
 """
 
 from __future__ import annotations
@@ -229,7 +214,7 @@ def collect_lead(roots, budget: int):
     nothing", because its complement is not "the model found something": the seed sits
     in the passer set at its own docking score, and a non-deterministic re-dock can put
     it above its stored reference with no new molecule involved. On the REINVENT RNN
-    that was every single recorded improvement (job 487250, 42 of 42).
+    that was every single recorded improvement (42 of 42).
 
     The lead task is the (target, start molecule) PAIR -- `parp1` is a validation task at
     molecules 0 and 1 and a held-out one at molecule 2 -- so keying by target would

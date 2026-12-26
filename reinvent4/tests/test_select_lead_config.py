@@ -28,7 +28,7 @@ def test_the_arm_is_the_grids_own_axes_not_the_mechanism_screens():
     """analyze_lead_screen.arm_of returns (warmup, gate, bucket).
 
     Under that grouping all twelve grid combinations collapse into one row -- which is
-    what happened on job 435270 and is the reason this tool exists.
+    what happened once, and is the reason this tool exists.
     """
     cfg = {"learning_strategy": {"sigma": 256}, "parameters": {"batch_size": 16},
            "diversity_filter": {"bucket_size": 25}}
@@ -36,7 +36,7 @@ def test_the_arm_is_the_grids_own_axes_not_the_mechanism_screens():
 
 
 def test_bucket_size_is_part_of_the_arm():
-    """The two halves of the grid (jobs 435534 and 436257) differ ONLY in bucket_size.
+    """The two halves of the grid differ ONLY in bucket_size.
 
     Leaving it out of the arm pools them into the same twelve rows and the axis vanishes
     into the average -- the same class of mistake as grouping this grid by the mechanism
@@ -76,7 +76,7 @@ def test_the_lead_is_excluded_in_whatever_canonical_form_it_comes_back_as(tmp_pa
     """The history stores REINVENT's canonical SMILES, not the actives file's string.
 
     A raw string comparison silently fails here, and it fails ONLY for seeded runs --
-    which made the artefact look like an effect of inception seeding. Job 436060 showed
+    which made the artefact look like an effect of inception seeding. It was shown
     exactly 12 of 18 runs per arm with a 1.000 similarity 'passer', and 12 is precisely
     the number of runs that have inception.
     """
@@ -195,7 +195,7 @@ def test_a_combination_missing_a_task_is_excluded_not_averaged(tmp_path):
 
 
 def test_the_anova_unit_label_is_not_the_spec_one_for_lead():
-    """Job 436625 printed the lead gap as 'kcal/mol of top-10 margin'.
+    """The lead gap was once printed as 'kcal/mol of top-10 margin'.
 
     The lead ANOVA's response is a Tanimoto, not a docking margin. The numbers were
     right and only the label was wrong, which is exactly the kind of defect that gets

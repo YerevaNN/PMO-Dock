@@ -63,7 +63,7 @@ def arm_of(cfg: dict) -> tuple:
     """(sigma, batch_size, bucket_size) as the run was actually configured.
 
     `bucket_size` joined the arm on 2026-12-10, when the second half of the grid
-    (lead/rnn_hparams_bucket.yaml, job 436257) was run. Without it the two halves pool
+    (lead/rnn_hparams_bucket.yaml) was run. Without it the two halves pool
     into the same twelve arms and the axis being measured disappears into the average --
     which is the same class of mistake as grouping this grid by the mechanism screen's
     axes. It is read from the config, so a tree that swept only one level simply reports
@@ -126,7 +126,7 @@ def main() -> int:
                     help="docking floor: 'hit' is the benchmark's per-target threshold; "
                          "'seed' is the seed molecule's own docking score, i.e. score the "
                          "best molecule that satisfies QED, SA and similarity and beats "
-                         "the seed. 'seed' IS the lead metric as of 2026-12-21.")
+                         "the seed. 'seed' IS the lead metric.")
     ap.add_argument("--exclude-lead", action="store_true",
                     help="drop the lead molecule's own rows before H is applied")
     ap.add_argument("--strict", action="store_true",
@@ -228,7 +228,7 @@ def main() -> int:
           f"{'  --exclude-lead' if args.exclude_lead else ''}"
           f"{'  --strict' if args.strict else ''}")
     if args.floor == "seed":
-        print("        NOTE: --floor seed IS the lead metric as of 2026-12-21; it may be "
+        print("        NOTE: --floor seed IS the lead metric; it may be "
               "reported as one.")
     print()
     print(f"{'sigma':>6} {'batch':>6} {'bucket':>7} | {'runs':>4} {'short':>5} {'fallback':>8} "

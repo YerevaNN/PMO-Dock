@@ -77,7 +77,7 @@ def test_oracle_budgets():
 # --------------------------------------------------------------------------- seeds
 # ADDED 2026-12-06. This file claimed to pin "every constant the paper fixes", but it had
 # no seed-count assertion, and that gap is how reinvent4's hit validation sweep came to
-# run three seeds against the paper's ten (jobs 500294/500310/500367/500382). The suite
+# run three seeds against the paper's ten. The suite
 # passed the whole time. A budget test without a seed test checks half of "B calls x S
 # seeds".
 def test_seed_counts():
@@ -173,7 +173,7 @@ def _shell_launchers():
 # Scripts whose hand-written seed list is deliberate and documented in the script itself.
 # A new entry needs a comment in the script saying why; it is not a place to park a bug.
 _SEED_LITERAL_EXEMPT = {
-    # Phase 1 parp1-only pilot, kept as the record of jobs 500294/500310. Marked
+    # Phase 1 parp1-only pilot, kept as the record of that pilot. Marked
     # SUPERSEDED in the script; the sweep of record is sweep_array.slurm.
     "reinvent4/slurm/hit_sweep.slurm",
     # Single-seed smoke test: a shape check, not a measurement.

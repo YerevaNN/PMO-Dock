@@ -1,102 +1,58 @@
 #!/usr/bin/env python3
-"""Score a lead validation grid on the QED+SA rule, one row per hyperparameter combination.
+"""Score a lead validation grid, one row per hyperparameter combination.
 
     python reinvent4/tools/score_lead_qedsa.py \
         --roots '/mnt/weka/$USER/results/sweeps/lead-reinvent-436089/shard-*' --budget 1000
 
-THE METRIC, as the user specified it on 2026-12-19:
+THE METRIC. Among the molecules of a run that satisfy the lead constraints, report the
+top-1 docking score; if that does not beat the seed molecule's own docking score, report
+the seed's score instead. Then, per hyperparameter combination, the mean +- sd of that
+score over all task x seed runs.
 
-    among the molecules of a run that satisfy the QED and SA constraints,
-    report the TOP-1 docking score; if that is not better than the seed
-    molecule's own docking score, report the seed's score instead.
+The filter is QED, SA and similarity >= 0.60. The per-target hit DOCKING floor is NOT
+part of it: 13 of the 15 lead tasks have a seed below their own target's floor
+(`5ht1b` [0] by 4.3 kcal/mol), so including it asked every run to beat a bar its own
+starting molecule failed, and about half of all runs came back as fallbacks for that
+reason. `--no-similarity` drops the similarity term as well.
 
-REVISED 2026-12-19, same conversation: similarity >= 0.60 is back in the filter. Scoring
-the QED+SA-only rule (job 463926) showed the molecule being reported averaging 0.551
-ECFP4 similarity to its seed, with not one of the 48 arms clearing 0.60 -- so the rule
-was selecting better binders that had drifted outside what the lead task permits. The
-per-target hit DOCKING floor stays out, which is the part that caused 53 % fallback.
-`--no-similarity` reproduces job 463926.
+NOT COMPARABLE with the rows in `benchmark/paper_figure_rows.json`, which were produced
+with the floor in. `analyze_lead_screen.score_run(floor="hit")` still computes that rule
+and should be used wherever the paper is being compared against.
 
-and then, per hyperparameter combination, the MEAN +- STD of that score over all
-task x seed runs.
+Equivalent to `analyze_lead_screen.score_run(floor="seed")`: both equal
+`max(seed_ds, best passer)`. The two implementations were compared on all 81 lead
+Phase 2 runs with zero disagreement.
 
-THE LEAD METRIC CHANGED ON 2026-12-21, at the user's instruction: the per-target hit
-DOCKING floor is no longer part of the lead filter. The task is now "optimise docking as
-far as you can, subject to staying drug-like (QED), synthesisable (SA) and similar to
-the seed (>= 0.60)". What this file computes IS the lead metric as of that date.
+Thresholds are not chosen here. They come from `benchmark.tasks.lead_constraints`, the
+same source `analyze_lead_screen.py` uses; this file selects keys from that dict rather
+than restating any number. The seed's docking score comes from
+`benchmark.actives_loader.lead_seed_ds`.
 
-Why it changed: jobs 464229/464241/464244 measured that 13 of the 15 lead tasks have a
-seed BELOW their own target's docking floor -- `5ht1b` [0] by 4.3 kcal/mol -- so the
-old rule asked every run to beat a bar its own starting molecule failed, and reported
-the starting molecule's score when it could not. Roughly half of all lead runs came back
-as fallbacks for that reason (53 % on the validation grid, 48 % on the test split).
+`earned` IS THE COLUMN THAT MEASURES THE MODEL. A lead run holds its own seed in
+inception's replay memory and resamples it, so the seed is normally in the passer set at
+its own docking score. The oracle is not deterministic, so a re-dock can land above the
+stored reference and trip `best > seed_ds` with no new molecule involved -- on the
+REINVENT RNN, 42 of 42 recorded improvements were exactly that, and none was a molecule
+the RNN generated. So `runs = earned + seed-win + no-improve`, where `earned` counts
+only runs whose reported score came from a molecule the generator PRODUCED.
 
-CONSEQUENCE, and it is not small: lead numbers computed this way are NOT comparable with
-the published rows in `benchmark/paper_figure_rows.json`, which were produced with the
-floor in. `analyze_lead_screen.score_run(floor="hit")` still computes the old rule and
-should be kept beside the new one wherever the paper is being compared against.
+TWO MEANS, over the same runs. `mean+-sd` is the raw average. `centred` subtracts each
+task's own mean across the grid first: the tasks dock on different scales and account
+for most of the raw variance (task block F=118.98), so the raw sd is mostly task spread.
+Every arm runs the same tasks and seeds, so the raw mean still ranks arms fairly.
 
-EQUIVALENT TO `analyze_lead_screen.score_run(floor="seed")`, which filters on QED, SA and
-similarity AND `docking >= seed_ds` then takes the max; this file filters on the first
-three, takes the max, and falls back to the seed when that does not beat it. Both equal
-`max(seed_ds, best passer)`. Job 471684 compared them on all 81 lead Phase 2 runs and
-found zero disagreement, so the metric has two independent implementations in this repo.
+THE SEED DOES NOT ALWAYS QUALIFY. The fallback reports the seed's own score, which reads
+as a floor -- but 10 of the 15 lead tasks have a seed that fails the filter itself (9 on
+QED, 1 on SA). On those tasks a run that "scored its seed" did not score a valid answer.
+`--by-task` prints the caveat per task rather than leaving it to a caption.
 
-Thresholds are not chosen here. QED [0.60, 1.00], SA [1.00, 4.00] and similarity
-[0.60, 1.00] come from `benchmark.tasks.lead_constraints`, the same source
-`analyze_lead_screen.py` uses; this file selects keys from that dict and drops
-`docking_score` rather than restating any number.
-The seed's docking score comes from `benchmark.actives_loader.lead_seed_ds`.
+SCORING A PHASE 2 ROOT. `--by-task` breaks the score down per (target, start molecule),
+the only readable view when a root holds a single configuration. `--require-test-split`
+refuses any run outside `LEAD_TEST_TASKS`, the same guard `score_lead_phase2.py`
+applies, so this file cannot quietly average a validation task into a test row.
 
-`no-improve` IS NOT THE COMPLEMENT OF "THE MODEL FOUND SOMETHING", AND THE TABLE SAYS
-WHICH. A seeded generator -- and the de-novo RNN through inception's replay memory --
-resamples its own seed, so the seed is normally IN the passer set at its own docking
-score. The oracle is not deterministic (`27-`: 5ht1b moves >2 kcal/mol on 21.7 % of
-repeat dockings), so a re-dock can land ABOVE the reference score stored in
-`benchmark.actives_loader` and trip `best > seed_ds` with no new molecule involved.
-Job 487250 found that on the REINVENT RNN this is not an edge case: 42 of 42 recorded
-improvements, across the validation grid and both Phase 2 roots, were the seed
-re-docking above its own reference, and ZERO were a molecule the RNN generated.
-
-So `earned` counts the runs whose reported score came from a molecule the generator
-PRODUCED and that beat the seed -- the only count that distinguishes measuring a model
-from measuring its starting material. `runs = earned + seed-win + no-improve`, with
-`seed-win` the runs that cleared the bar on a re-dock of the seed itself.
-
-FALLBACK IS COUNTED AS "DID NOT IMPROVE". A lead run holds its starting molecule in
-inception's replay memory and resamples it, so the seed molecule is normally IN the
-passer set at exactly its own docking score. Under a `best < seed` test the fallback
-would then never fire and the count would be uninformative. The test here is
-`best > seed_ds` to have improved, so `fallback` counts runs whose best QED+SA-valid
-molecule did not beat the molecule they started from. `--exclude-lead` additionally
-drops the seed's own rows before the filter.
-
-TWO MEANS ARE PRINTED, over the same runs.
-  `mean+-sd`  is the raw average the user asked for, over all task x seed runs.
-  `centred`   subtracts each task's own mean across the whole grid before averaging.
-              The six validation tasks dock on different scales and account for most of
-              the raw variance (task block F=118.98, job 462976), so the raw sd is mostly
-              task spread and says little about how reliable an arm is. Every arm runs
-              the same 6 tasks x 3 seeds, so the raw mean still ranks arms fairly; the
-              centred column is there to show the arm-to-arm signal against its own noise.
-
-THE SEED DOES NOT ALWAYS QUALIFY, AND THE TABLE SAYS SO. The fallback reports the seed's
-own docking score when nothing better qualifies, which reads as a floor -- but 10 of the
-15 lead tasks have a seed that fails the filter itself (9 on QED, 1 on SA; job 471622).
-On those tasks the fallback reports a molecule the filter would reject, so a run that
-"scored its seed" did not score a valid answer. The user decided on 2026-12-21 to keep
-QED and SA in the filter knowing this, so the caveat is permanent and `--by-task` prints
-it per task rather than leaving it to a caption that may not be written.
-
-SCORING A PHASE 2 ROOT. `--by-task` breaks the score down per (target, start molecule)
--- the only readable view when the roots hold a single configuration, where the per-axis
-marginals and the `centred` column both degenerate. `--require-test-split` refuses any
-run that is not in `LEAD_TEST_TASKS`, the same guard `score_lead_phase2.py` applies, so
-this file cannot be pointed at a Phase 2 root and quietly average a validation task in.
-`reinvent4/slurm/score_lead_phase2.slurm` runs both that file and this one.
-
-Runs that did not spend their budget are reported but also counted, in `short`. Their
-score is computed over fewer oracle calls than the benchmark specifies.
+Runs that did not spend their budget are reported and counted in `short`; their score is
+computed over fewer oracle calls than the benchmark specifies.
 """
 
 from __future__ import annotations
@@ -118,12 +74,12 @@ RUN_RE = re.compile(r"start_mol_idx-(\d+)/([^/]+)/seed-(\d+)")
 
 AXES = ("sigma", "batch_size", "distance_threshold", "temperature", "bucket_size")
 
-# The filter. `similarity_score` is in by default as of 2026-12-19: the user's first
-# specification named QED and SA only, and scoring that way (job 463926) showed the
+# The filter. `similarity_score` is in by default: the original
+# specification named QED and SA only, and scoring that way showed the
 # reported molecule averaging 0.551 similarity to its seed -- below the 0.6 the lead
 # task requires -- so the winners were not valid lead-optimization products. The docking
 # floor stays OUT, which is what stops the 53 % fallback of the benchmark rule.
-# `--no-similarity` reproduces job 463926.
+# `--no-similarity` reproduces that rule.
 KEEP_BASE = ("qed_score", "sa_score")
 KEEP_SIM = ("qed_score", "sa_score", "similarity_score")
 
@@ -213,7 +169,7 @@ def main() -> int:
                     help="drop the seed molecule's own resampled rows before the filter")
     ap.add_argument("--no-similarity", dest="with_similarity", action="store_false",
                     help="filter on QED and SA only, dropping similarity >= 0.6 "
-                         "(reproduces job 463926)")
+                         "(reproduces the QED+SA-only rule)")
     ap.add_argument("--by-task", action="store_true",
                     help="also break the score down per (target, start molecule); the "
                          "only readable view when the roots hold one configuration")
@@ -316,7 +272,7 @@ def main() -> int:
     print(f"METRIC: top-1 docking score among molecules satisfying QED [0.60, 1.00],")
     print(f"        SA [1.00, 4.00]{simtxt}; if that does not beat the seed")
     print("        molecule's own docking score, the seed's score is reported instead.")
-    print("THIS IS the lead metric as of 2026-12-21: the per-target hit docking floor was")
+    print("THIS IS the lead metric: the per-target hit docking floor was")
     print("dropped from the filter that day (13 of 15 seeds failed it). For the OLD rule,")
     print()
     print("ranked by mean score over all task x seed runs, best first.")
@@ -371,7 +327,7 @@ def main() -> int:
     print("`earned` counts runs whose reported score came from a molecule the GENERATOR")
     print("produced; `seed-win` runs that beat the reference only because the seed itself")
     print("was resampled and re-docked higher. runs = earned + seed-win + no-improve. An")
-    print("arm with earned=0 measured its seeds, not the model (job 487250).")
+    print("arm with earned=0 measured its seeds, not the model.")
     total_earned = sum(r["earned"] for r in rows)
     total_seedwin = sum(r["seedwin"] for r in rows)
     if total_earned == 0:

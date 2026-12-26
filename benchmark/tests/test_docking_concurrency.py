@@ -87,7 +87,7 @@ def test_allocated_cpus_is_never_zero(monkeypatch):
         (96, 2, 72),
         (32, 1, 48),
         (24, 1, 36),
-        (8, 1, 12),  # job 390124: 12, not the 201 the old rule produced
+        (8, 1, 12),  # 12, not the 201 the old rule produced
         (8, 2, 6),
         (1, 4, 1),  # floored, never 0
     ],

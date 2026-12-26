@@ -7,7 +7,7 @@
         --budget 1000
 
 **The question.** The benchmark scores a lead run against the per-target HIT docking
-floor (`parp1` 10.00, `fa7` 8.50, `5ht1b` 8.7845). Job 437378 measured something that
+floor (`parp1` 10.00, `fa7` 8.50, `5ht1b` 8.7845). Measurement showed something that
 makes that rule worth looking at twice: not one of the six lead seeds clears its own
 target's hit floor -- they fall short by between 1.18 and 4.28 -- so the benchmark asks a
 lead run to beat a bar its own starting molecule fails, while also staying within

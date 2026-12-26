@@ -24,7 +24,7 @@ change, which is far more expensive than the cores.
     diff cpu1a.csv cpu1b.csv    # same setting: any delta is the oracle's own noise
     diff cpu1a.csv cpu2.csv     # only interpretable against the line above
 
-Job 500323 ran only the second diff, found the scores differed, and could not say why: a
+An earlier probe ran only the second diff, found the scores differed, and could not say why: a
 difference between two settings means nothing until you know what a difference between
 one setting and itself looks like.
 

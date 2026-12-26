@@ -114,7 +114,7 @@ def test_cells_are_keyed_by_task_and_arm_together(tmp_path):
 
 
 def test_the_lead_molecule_is_excluded_however_it_is_spelled(tmp_path):
-    """The artefact of job 436060, in the one place it would be least visible.
+    """The artefact, in the one place it would be least visible.
 
     A seeded run resamples the lead at similarity 1.0. Counted, every seeded task gets a
     spike at the right edge -- and only the seeded ones, so it reads as an effect of

@@ -168,7 +168,7 @@ def apply_warmup_stage(config: dict, lead_smiles: str) -> dict:
     Scoring uses our own `LeadSimilarity`, NOT REINVENT4's `TanimotoSimilarity`. Even
     asked for radius 2 without counts or features, upstream returns unfolded fingerprints
     and disagrees with the benchmark's 2048-bit folded ECFP4 in the near-zero tail
-    (measured, job 500441; see comp_lead_similarity.py). Warming the agent toward a
+    (measured; see comp_lead_similarity.py). Warming the agent toward a
     similarity the task does not score would be a silent null result.
     """
     spec = {**WARMUP_DEFAULTS, **(config.pop(WARMUP_KEY, None) or {})}
@@ -211,7 +211,7 @@ def apply_warmup_stage(config: dict, lead_smiles: str) -> dict:
                                     # component as the [str] its Parameters declares.
                                     # Passing a list meant it arrived as [[str]] and
                                     # pydantic rejected every warm-up config -- all 72
-                                    # runs of job 426165's warm-up half died in three
+                                    # runs of the warm-up half died in three
                                     # minutes. reinvent_lead_runner.py:250 hands PMODock
                                     # the same scalar for the same reason.
                                     "params": {"lead_smiles": lead_smiles},
@@ -231,7 +231,7 @@ def check_budget_spent(history_csv: str, budget: int) -> str | None:
 
     A run that stops early is not a slow run, it is a DIFFERENT EXPERIMENT: its metric is
     computed over fewer oracle calls than the benchmark specifies, and against arms that
-    did spend their budget it is not comparable. Job 500401 produced six such runs without
+    did spend their budget it is not comparable. A screen produced six such runs without
     a single error -- every one exited 0 -- which is why this is checked rather than
     assumed.
     """

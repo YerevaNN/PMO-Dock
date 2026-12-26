@@ -10,7 +10,7 @@ Two things make that wiring easy to get silently wrong, and both are pinned here
 * `parameters.smiles_file` is how a seeded generator receives an input structure. The
   Reinvent parameters section does not declare it and REINVENT4's config is
   `extra="forbid"`, so putting the lead there aborts the run -- the same class of
-  failure as the `lead_smiles` double-wrap that killed all 72 warm-up runs of job 426165.
+  failure as the `lead_smiles` double-wrap that killed all 72 warm-up runs of an early job.
 * `max_steps`. A ceiling too high masks a collapsed agent; too low and the run is cut
   off before it spends its budget.
 """

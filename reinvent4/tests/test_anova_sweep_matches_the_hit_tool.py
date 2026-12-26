@@ -1,7 +1,7 @@
 """`anova_sweep.py --category hit` must reproduce `anova_hit_sweep.py` exactly.
 
 Two ANOVA implementations now exist. anova_hit_sweep.py produced the published numbers in
-reports/2026-12-08-yerevann-port/07- (job 428498) and is left frozen; anova_sweep.py
+the published hit-sweep analysis and is left frozen; anova_sweep.py
 generalizes the same design to spec. Keeping both is only defensible if a divergence is a
 test failure rather than two tables that quietly disagree -- which is exactly the failure
 mode that let a stale report.html stand for a day.

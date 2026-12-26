@@ -58,7 +58,7 @@ def initialize_oracles(exhaustiveness=None):
     # ADDED 2026-12-09. This loop swallows a per-target failure on purpose -- one bad
     # receptor should not deny the other ten -- but when EVERY target fails it used to
     # serve anyway, and /health answered 200 because it reports the process, not the
-    # receptors. Job 432161 drove such an oracle for three seconds and recorded 160 HTTP
+    # receptors. Driving such an oracle for three seconds recorded 160 HTTP
     # 400s per load point as throughput data: 14,311 calls/s from an oracle that had
     # nothing loaded. An empty oracle can serve no request it will ever be sent, so it
     # refuses to start instead, where the launchers' existing "oracle died during

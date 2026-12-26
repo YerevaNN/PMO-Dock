@@ -7,7 +7,7 @@
 
 This generalizes `anova_hit_sweep.py`, which is hit-only because it calls
 `analyze_sweep.score_history` directly. That file is left alone deliberately: it produced
-the published numbers in reports/2026-12-08-yerevann-port/07- (job 428498), and
+the published hit-sweep numbers, and
 `test_anova_sweep_matches_the_hit_tool.py` pins this one against it on the same 360 runs,
 so a divergence is a test failure rather than a quiet disagreement between two tables.
 
@@ -34,7 +34,7 @@ SCALE, and why it differs by category.
           score cannot be analysed at all: every lead run falls back to its seed
           molecule's docking score, so the response is a per-block constant with exactly
           zero within-block variance and the F statistics are 0/0. That degeneracy is the
-          result (job 436591: 432 of 432 runs fallback), not a reason to analyse
+          result (432 of 432 runs fallback), not a reason to analyse
           something else instead -- so what is analysed here is the constraint that is
           actually binding, how close to the lead the agent got. A similarity is a
           bounded proportion already on a common scale across tasks, so no log.
@@ -45,7 +45,7 @@ SCALE, and why it differs by category.
           the lead. It did NOT improve the leaderboard number, because nothing did.
 
 This reports F and p per axis AND the argmax combination. The argmax is printed because
-the switch rule in force (decided 2026-12-09) is a bare argmax; the F table is printed
+the selection rule in force is a bare argmax; the F table is printed
 beside it so the record shows whether that argmax was distinguishable from noise.
 """
 
@@ -332,7 +332,7 @@ def main() -> int:
     def label(c):
         return "  ".join(f"{AXIS_NAMES[i]}={c[i]}" for i in range(3))
 
-    print("argmax over the grid (the switch rule in force, decided 2026-12-09)")
+    print("argmax over the grid (the selection rule in force)")
     print(f"  best:   {label(best)}")
     print(f"  second: {label(second)}")
     unit_note = ("log units" if use_log else

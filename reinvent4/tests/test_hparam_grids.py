@@ -75,7 +75,7 @@ def test_filter_type_is_not_an_axis_beside_a_non_filling_bucket(grid, config):
     IdenticalMurckoScaffold and ScaffoldSimilarity produce byte-identical runs. A full
     product of the two axes would therefore spend half the sweep re-running the same
     configuration under two names -- and on spec that half costs 14.7x what it costs on
-    hit (job 500291).
+    hit.
 
     The hit/spec grids deliberately sweep `bucket_size` *instead of* `type`: whether to
     have a filter at all is the question the paper's SI (Fig. S1) puts on the table, and

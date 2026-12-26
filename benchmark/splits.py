@@ -70,8 +70,8 @@ SPEC_BUDGET = 3000
 # DEFINITION, not in the evaluation protocol: section 2.1 ends "We run each algorithm with
 # ten random seeds and report the average metric", and sections 2.2 and 2.3 say three. It
 # never says a sweep may use fewer. The `_TEST_` infix implied these bound test runs only,
-# so reinvent4's hit validation sweep defaulted to three seeds (jobs 500294/500310/500367/
-# 500382, 108 runs) and selected a configuration on a statistic the leaderboard will not
+# so reinvent4's hit validation sweep defaulted to three seeds across 108 runs, and
+# selected a configuration on a statistic the leaderboard will not
 # use. Appendix E.1's |S|=10 / |S|=3 is the same number restated for the bootstrap, not a
 # separate test-only rule.
 HIT_SEEDS = tuple(range(10))   # "We run each algorithm with ten random seeds"
@@ -104,8 +104,7 @@ def is_test_task(category: str, *, target: str | None = None, seed_mol: int | No
 # ---- per-task defaults -------------------------------------------------------------
 # Every launcher in this repo used to carry the seed list and the budget as hand-written
 # literals, and each copy was a chance to get them wrong. One did: reinvent4's hit
-# validation sweep ran three seeds against the paper's ten (jobs 500294/500310/500367/
-# 500382). `genetic_chemllama/slurm/run_genetic_vllm.slurm` carried a third variant --
+# validation sweep ran three seeds against the paper's ten. `genetic_chemllama/slurm/run_genetic_vllm.slurm` carried a third variant --
 # five seeds starting at 1, and a 3000-call budget for every category including lead,
 # whose budget is 1000. Launchers ask for these instead of restating them.
 

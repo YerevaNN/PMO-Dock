@@ -1,15 +1,14 @@
 """Choosing what, if anything, to put in Reinvent's inception memory for a lead task.
 
-THE PROBLEM. ``--generator reinvent`` is the de-novo RNN. It takes no seed as model
-input, so the lead molecule reaches it only through ``inception``'s experience-replay
-memory. REINVENT4 tokenizes every inception SMILES against the prior's vocabulary and
+THE PROBLEM. The de novo RNN takes no seed as model input, so the lead molecule
+reaches it only through ``inception``'s experience-replay memory. REINVENT4 tokenizes every inception SMILES against the prior's vocabulary and
 **raises** when a token is missing (``inception.py:129`` -- it does not skip the entry).
 The ``.reinvent`` prior has a 34-token vocabulary with no stereocentre tokens and no
 charged-atom tokens beyond ``[N+] [N-] [O-] [S+] [n+] [nH]``.
 
-Measured by ``reinvent4/tools/lead_vocab_feasibility.py`` (job 435135): 3 of the 6 lead
+Measured by ``reinvent4/tools/lead_vocab_feasibility.py``: 3 of the 6 lead
 validation leads and 7 of the 9 held-out test leads tokenize as they stand. The rest
-would crash the run outright. That is why the RNN pilot (job 427588) covered only three
+would crash the run outright. That is why the first RNN pilot covered only three
 validation tasks -- not by design, but because the other three could not start.
 
 THE RULE IMPLEMENTED HERE, in order:
@@ -19,8 +18,8 @@ THE RULE IMPLEMENTED HERE, in order:
 2. **Stereo-stripped** when removing stereochemistry is enough. This is FREE, and the
    word is used precisely: the reward's similarity is
    ``GetMorganFingerprintAsBitVect(mol, 2, 2048)`` (``comp_pmodock.py:188``) with RDKit's
-   default ``useChirality=False``, so stereochemistry sets no bit. Job 435135 measured
-   ``Tanimoto(real, stereo-stripped) = 1.0000`` for every refused lead in both splits.
+   default ``useChirality=False``, so stereochemistry sets no bit.
+   ``Tanimoto(real, stereo-stripped)`` measures 1.0000 for every refused lead.
    By the benchmark's own metric the stripped molecule IS the lead.
 
 3. **Omitted** when only neutralising would do it. Inception is skipped, the run proceeds,
@@ -28,7 +27,7 @@ THE RULE IMPLEMENTED HERE, in order:
    rejected:
 
    * *Neutralise anyway.* Formal charge changes Morgan invariants, so this is NOT free:
-     job 435135 measured ``Tanimoto(real, neutralised)`` at 0.8472, 0.7931 and 0.6571 for
+     ``Tanimoto(real, neutralised)`` measures 0.8472, 0.7931 and 0.6571 for
      the three charged leads. Seeding the memory with a 0.657-similar molecule would
      train the agent toward something the benchmark does not score as the lead, while
      the run still reported itself as seeded. That is a silent metric corruption, which
@@ -109,7 +108,7 @@ def lead_forms(lead: str) -> set[str]:
     Both the lead and its stereo-stripped form, because a seeded run is seeded with
     whichever of the two the prior can spell and then resamples THAT from replay memory.
     Matching raw strings is not enough: a history stores REINVENT's canonical form, which
-    need not be the string `actives_loader` hands out. Job 436060 is what happens when
+    need not be the string `actives_loader` hands out. This is what happens when
     this is got wrong -- the lead counted as its own perfect match, in exactly the runs
     that have inception.
 
