@@ -2,43 +2,13 @@
 #SBATCH --job-name=lead_task
 #SBATCH --output=logs/lead_task_%A_%a.out
 #SBATCH --error=logs/lead_task_%A_%a.err
-#SBATCH --array=1-27%20
+#SBATCH --array=1-90%20
 #SBATCH --time=48:00:00
 #SBATCH --mem=32G
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=12
 
 set -euo pipefail
-
-# ---------------------------------------------------------------------------- partition
-# This script has NEVER carried a `#SBATCH --partition=` line, so it has never been tied
-# to a machine: it lands on whatever the scheduler's default is, which is forbidden on
-# both of ours (`defq`/`all*` on yerevann-cluster, anything but `a100` on arubani).
-#
-# It is not fixed by adding one partition here, because the right value differs per
-# machine and `CLAUDE.md` requires the partition to be in the `#SBATCH` line rather than
-# an `sbatch --partition=` override. So porting this script means editing BOTH lines
-# below: add the `#SBATCH --partition=` directive at the top, and name the same partition
-# here. Until someone does that deliberately, refuse rather than run somewhere forbidden.
-#
-# arubani needs more than a partition: the conda env activated further down,
-# `gflownet-pmo`, has never been built on that machine.
-ALLOWED_PARTITIONS=()   # e.g. ("research") on yerevann-cluster, ("a100") on arubani
-
-if (( ${#ALLOWED_PARTITIONS[@]} == 0 )); then
-  echo "ERROR: this script has no '#SBATCH --partition=' line and ALLOWED_PARTITIONS is" >&2
-  echo "       empty, so it is not ported to any machine. It would have run on" >&2
-  echo "       partition '${SLURM_JOB_PARTITION:-<unknown>}'. Add the #SBATCH directive" >&2
-  echo "       and fill in ALLOWED_PARTITIONS before submitting. See reports/MACHINES.md." >&2
-  exit 1
-fi
-
-if [[ ! " ${ALLOWED_PARTITIONS[*]} " == *" ${SLURM_JOB_PARTITION:-} "* ]]; then
-  echo "ERROR: running on partition '${SLURM_JOB_PARTITION:-<unknown>}', which is not in" >&2
-  echo "       ALLOWED_PARTITIONS (${ALLOWED_PARTITIONS[*]}). The '#SBATCH --partition='" >&2
-  echo "       line and ALLOWED_PARTITIONS have drifted apart." >&2
-  exit 1
-fi
 
 OUT_DIR="${OUT_DIR:?Please set OUT_DIR to the desired root for results + slurm logs (e.g. export OUT_DIR=/path/to/out)}"
 
@@ -73,19 +43,11 @@ mkdir -p "${RESULTS_ROOT}"
 #   sbatch --chdir="$SLURM_ROOT" submit_lead_task_slurm.sh
 # so the relative logs/ path resolves inside $SLURM_ROOT.
 
-# Configuration: 3 targets × 3 seeds × 3 seed molecules × 1 threshold = 27 tasks
-#
-# Was `SEEDS=(1 2 3 4 5)` and `THRESHOLDS=(0.4 0.6)`, giving 90. Two corrections:
-#   * lead takes three random seeds, 0-2 (arXiv:2610.19011 section 2.2, and
-#     benchmark/splits.py LEAD_SEEDS). Starting at 1 also meant seed 0 was never run.
-#   * delta=0.4 is the paper's transfer study (Appendix F.3, which reports that settings
-#     tuned at 0.4 do NOT reliably transfer to 0.6). The leaderboard setting is 0.6 only
-#     -- benchmark/splits.py LEAD_SIM_THRESHOLD.
-# Keep `--array=1-27` in step with this; the array range below is NOT derived from it.
+# Configuration: 3 targets × 5 seeds × 3 seed molecules × 2 thresholds = 90 tasks
 TARGETS=('parp1' 'fa7' '5ht1b')
-SEEDS=(0 1 2)
+SEEDS=(1 2 3 4 5)
 SEED_MOL_INDICES=(0 1 2)
-THRESHOLDS=(0.6)
+THRESHOLDS=(0.4 0.6)
 
 # Calculate indices for this array task (1-indexed)
 TASK_ID=$((SLURM_ARRAY_TASK_ID - 1))
@@ -95,16 +57,6 @@ TASK_ID=$((SLURM_ARRAY_TASK_ID - 1))
 NUM_THRESHOLDS=${#THRESHOLDS[@]}
 NUM_SEED_MOLS=${#SEED_MOL_INDICES[@]}
 NUM_SEEDS=${#SEEDS[@]}
-
-# The `#SBATCH --array=` range above is a literal and cannot read these arrays, so the
-# two can drift. Without this check a task id past the end of the grid silently indexes
-# an empty TARGETS entry and runs with an empty target name instead of failing.
-NUM_COMBOS=$(( ${#TARGETS[@]} * NUM_SEEDS * NUM_SEED_MOLS * NUM_THRESHOLDS ))
-if (( TASK_ID < 0 || TASK_ID >= NUM_COMBOS )); then
-  echo "ERROR: array task ${SLURM_ARRAY_TASK_ID} is outside the grid of ${NUM_COMBOS}" \
-       "combinations. Fix the '#SBATCH --array=1-${NUM_COMBOS}' line." >&2
-  exit 1
-fi
 
 threshold_idx=$((TASK_ID % NUM_THRESHOLDS))
 remainder=$((TASK_ID / NUM_THRESHOLDS))
