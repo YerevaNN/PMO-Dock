@@ -129,6 +129,9 @@ def cell_stats(values: dict[int, float]) -> dict:
     return {
         "n": len(vals),
         "seeds": sorted(values),
+        # The per-seed values themselves. Kept so a published cell can be re-derived --
+        # a bootstrap interval needs the sample, not just its mean and sd.
+        "values": vals,
         "mean": statistics.mean(vals),
         "sd": statistics.stdev(vals) if len(vals) > 1 else float("nan"),
         "min": min(vals),

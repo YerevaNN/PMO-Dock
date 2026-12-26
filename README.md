@@ -8,41 +8,56 @@ The repo is a **monorepo**. The installable **`benchmark`** package holds shared
 
 ## Held-out test leaderboard
 
-The four baselines use hyperparameters selected on validation tasks within each category and frozen for the 14 held-out tasks. Scores are means with 95% bootstrap confidence intervals in brackets. Higher is better within each row. Bold marks the highest reported mean, including ties. [Paper, Figure 3](https://arxiv.org/html/2610.19011v2#S3.F3)
+Every method uses hyperparameters selected on validation tasks within each category and frozen for the 14 held-out tasks. Scores are means with 95% bootstrap confidence intervals in brackets. Higher is better within each row. Bold marks the highest reported mean, including ties.
 
-REINVENT4 is in this repository but not in this table: the table reproduces the paper's
-Figure 3, which has four baselines. Its rows were also scored with the per-target docking
-floor applied to lead, which `reinvent4/tools/paper_tables.py` still computes as
-`paper_rule_test` for exactly this comparison. Adding a fifth column is a separate change
-and needs that rule, not the current one.
+The first four columns are the paper's: [Paper, Figure 3](https://arxiv.org/html/2610.19011v2#S3.F3). **The REINVENT4-RNN column was measured in this repository**, not taken from the paper, so it carries a caveat the others do not: it was produced on different hardware with this repo's own docking oracle, which `reports/2026-12-05-oracle-determinism/` records as not reproducing at a fixed seed. Treat small gaps between it and the published columns as unresolved rather than real.
 
-| Category average | GenMol | Genetic-guided GFN | Saturn | ChemLlama |
-| --- | ---: | ---: | ---: | ---: |
-| Hit generation | 0.25 [0.24,0.27] | 0.01 [0.01,0.01] | **0.56** [0.50,0.61] | 0.40 [0.37,0.43] |
-| Lead optimization | 9.57 [9.49,9.67] | 9.01 [8.81,9.23] | **9.91** [9.87,9.94] | 9.90 [9.74,10.21] |
-| Specificity | 2.64 [2.49,2.86] | 2.05 [1.96,2.14] | 3.37 [3.11,3.67] | **4.41** [3.95,4.96] |
+| Category average | GenMol | Genetic-guided GFN | Saturn | ChemLlama | REINVENT4-RNN |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hit generation | 0.25 [0.24,0.27] | 0.01 [0.01,0.01] | **0.56** [0.50,0.61] | 0.40 [0.37,0.43] | 0.06 [0.06,0.07] |
+| Lead optimization | 9.57 [9.49,9.67] | 9.01 [8.81,9.23] | **9.91** [9.87,9.94] | 9.90 [9.74,10.21] | 8.84 [8.82,8.86] † |
+| Specificity | 2.64 [2.49,2.86] | 2.05 [1.96,2.14] | 3.37 [3.11,3.67] | **4.41** [3.95,4.96] | 2.42 [2.37,2.47] |
+
+† **The REINVENT4-RNN lead cell measures its starting molecules, not its output.** Across
+all 27 held-out lead runs the reported score never came from a molecule the model
+generated: 23 runs produced nothing that satisfied QED, SA and similarity at once, and in
+the other 4 the best passer scored no better than the start. Seven of the nine cells are
+the starting molecule's reference score to the digit. The number is reported because it is
+what the protocol computes, not because it reflects lead optimization. See
+`BEST_HPARAMS.md` for the hyperparameters and `reinvent4/README.md` for the attribution
+breakdown.
 
 <details>
 <summary>Scores for all 14 held-out tasks</summary>
 
 Hit generation reports hit rate. Lead optimization reports the best valid docking score for each starting molecule. Specificity reports the mean top-10 docking margin between TYK2 JH2 and the indicated off-target pocket.
 
-| Held-out task | GenMol | Genetic-guided GFN | Saturn | ChemLlama |
-| --- | ---: | ---: | ---: | ---: |
-| Hit · BRAF | 0.17 [0.16,0.19] | 0.01 [0.01,0.01] | **0.46** [0.36,0.56] | 0.36 [0.30,0.41] |
-| Hit · JAK2 | 0.33 [0.31,0.36] | 0.02 [0.01,0.02] | **0.65** [0.53,0.74] | 0.44 [0.38,0.50] |
-| Lead · 5-HT1B · start 2 | 9.80 [9.80,9.80] | 9.80 [9.80,9.80] | **10.10** [9.90,10.20] | 10.00 [9.80,10.40] |
-| Lead · BRAF · start 0 | **9.30** [9.30,9.30] | **9.30** [9.30,9.30] | **9.30** [9.30,9.30] | **9.30** [9.30,9.30] |
-| Lead · BRAF · start 1 | 10.10 [9.40,10.50] | 9.40 [9.40,9.40] | 9.40 [9.40,9.40] | **10.23** [9.40,10.80] |
-| Lead · BRAF · start 2 | 10.13 [9.80,10.30] | 9.80 [9.80,9.80] | **10.83** [10.60,11.20] | 9.80 [9.80,9.80] |
-| Lead · FA7 · start 2 | **8.50** [8.50,8.50] | **8.50** [8.50,8.50] | **8.50** [8.50,8.50] | **8.50** [8.50,8.50] |
-| Lead · JAK2 · start 0 | 9.83 [9.50,10.20] | 8.20 [7.70,9.20] | 9.63 [9.40,9.80] | **10.27** [9.60,10.60] |
-| Lead · JAK2 · start 1 | 9.97 [9.70,10.10] | 8.60 [8.00,9.80] | 9.30 [9.30,9.30] | **10.87** [10.40,11.30] |
-| Lead · JAK2 · start 2 | 8.93 [8.60,9.60] | 8.60 [8.60,8.60] | 10.13 [9.80,10.70] | **10.20** [9.80,11.00] |
-| Lead · PARP1 · start 2 | 9.60 [8.20,10.30] | 8.87 [8.20,10.20] | **12.03** [11.90,12.30] | 9.97 [8.20,11.70] |
-| Specificity · JAK1 JH2 | 3.45 [3.14,3.79] | 2.28 [2.07,2.47] | 4.47 [3.91,4.88] | **5.21** [3.91,6.70] |
-| Specificity · JAK1 JH1 | 2.40 [1.94,2.91] | 1.90 [1.78,1.97] | 2.85 [2.73,3.05] | **4.31** [4.04,4.65] |
-| Specificity · JAK2 JH1 | 2.06 [1.73,2.26] | 1.96 [1.86,2.04] | 2.80 [2.64,3.08] | **3.72** [3.32,3.94] |
+The REINVENT4-RNN column was produced by `reinvent4/tools/paper_tables.py` from jobs
+435534, 436257 and 504915 (sweeps) and 428510, 428512 and 504915 (held-out runs), at the
+protocol budgets — 3000 oracle calls for hit and specificity, 1000 for lead — with 10
+seeds for hit and 3 for lead and specificity. Its intervals are a percentile bootstrap
+over seeds, 10000 resamples. Its three frozen configurations are in `BEST_HPARAMS.md`.
+
+Two of its lead cells tie the best reported mean. Both are ties at the starting
+molecule's own score, which every method returns unchanged: on BRAF start 0 and FA7
+start 2 no method in the table improved on the molecule it was given.
+
+| Held-out task | GenMol | Genetic-guided GFN | Saturn | ChemLlama | REINVENT4-RNN |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hit · BRAF | 0.17 [0.16,0.19] | 0.01 [0.01,0.01] | **0.46** [0.36,0.56] | 0.36 [0.30,0.41] | 0.03 [0.02,0.03] |
+| Hit · JAK2 | 0.33 [0.31,0.36] | 0.02 [0.01,0.02] | **0.65** [0.53,0.74] | 0.44 [0.38,0.50] | 0.10 [0.10,0.11] |
+| Lead · 5-HT1B · start 2 | 9.80 [9.80,9.80] | 9.80 [9.80,9.80] | **10.10** [9.90,10.20] | 10.00 [9.80,10.40] | 9.80 [9.80,9.80] |
+| Lead · BRAF · start 0 | **9.30** [9.30,9.30] | **9.30** [9.30,9.30] | **9.30** [9.30,9.30] | **9.30** [9.30,9.30] | **9.30** [9.30,9.30] |
+| Lead · BRAF · start 1 | 10.10 [9.40,10.50] | 9.40 [9.40,9.40] | 9.40 [9.40,9.40] | **10.23** [9.40,10.80] | 9.40 [9.40,9.40] |
+| Lead · BRAF · start 2 | 10.13 [9.80,10.30] | 9.80 [9.80,9.80] | **10.83** [10.60,11.20] | 9.80 [9.80,9.80] | 9.80 [9.80,9.80] |
+| Lead · FA7 · start 2 | **8.50** [8.50,8.50] | **8.50** [8.50,8.50] | **8.50** [8.50,8.50] | **8.50** [8.50,8.50] | **8.50** [8.50,8.50] |
+| Lead · JAK2 · start 0 | 9.83 [9.50,10.20] | 8.20 [7.70,9.20] | 9.63 [9.40,9.80] | **10.27** [9.60,10.60] | 7.80 [7.70,7.90] |
+| Lead · JAK2 · start 1 | 9.97 [9.70,10.10] | 8.60 [8.00,9.80] | 9.30 [9.30,9.30] | **10.87** [10.40,11.30] | 8.13 [8.00,8.30] |
+| Lead · JAK2 · start 2 | 8.93 [8.60,9.60] | 8.60 [8.60,8.60] | 10.13 [9.80,10.70] | **10.20** [9.80,11.00] | 8.60 [8.60,8.60] |
+| Lead · PARP1 · start 2 | 9.60 [8.20,10.30] | 8.87 [8.20,10.20] | **12.03** [11.90,12.30] | 9.97 [8.20,11.70] | 8.20 [8.20,8.20] |
+| Specificity · JAK1 JH2 | 3.45 [3.14,3.79] | 2.28 [2.07,2.47] | 4.47 [3.91,4.88] | **5.21** [3.91,6.70] | 2.98 [2.84,3.09] |
+| Specificity · JAK1 JH1 | 2.40 [1.94,2.91] | 1.90 [1.78,1.97] | 2.85 [2.73,3.05] | **4.31** [4.04,4.65] | 2.14 [2.11,2.20] |
+| Specificity · JAK2 JH1 | 2.06 [1.73,2.26] | 1.96 [1.86,2.04] | 2.80 [2.64,3.08] | **3.72** [3.32,3.94] | 2.14 [2.08,2.24] |
 
 </details>
 
