@@ -25,16 +25,10 @@ CONFIG_DIR = os.path.join(PROJECT_ROOT, "reinvent4", "configs")
 CONFIGS = [
     "hit.json",
     "spec.json",
-    "lead_m2m.json",
-    "lead_libinvent.json",
     "lead_reinvent.json",
     # The sigma=128 / batch_size=32 ablation of the lead row (19-/20-). Not a
     # leaderboard config; it is here so structural drift fails in the suite, not on a GPU.
     "lead_reinvent_sigma128_batch32.json",
-    # The frozen Phase 2 Mol2Mol lead configuration (BEST_HPARAMS.md note para-pilcrow,
-    # 2026-12-19). It gates a leaderboard row, so structural drift must fail here rather
-    # than on a GPU three hours in.
-    "lead_m2m_frozen.json",
 ]
 
 
@@ -109,20 +103,26 @@ def test_scoring_component_is_pmodock(name):
     assert endpoints[0]["weight"] == 1.0
 
 
-def test_seeded_configs_declare_a_smiles_file():
-    """Mol2Mol and LibInvent need a seed structure; the de novo configs must not have one."""
-    for name in ("lead_m2m.json", "lead_libinvent.json"):
-        assert "smiles_file" in load(name)["parameters"], name
-    for name in ("hit.json", "spec.json"):
+def test_no_config_declares_a_smiles_file():
+    """Every config here drives the de novo RNN, which takes no seed as model input.
+
+    `parameters.smiles_file` is how a seeded generator receives its input structure.
+    The Reinvent parameters section does not declare the key and the config is
+    `extra="forbid"`, so a config carrying it would fail upstream validation at run
+    time rather than here. The lead enters through `inception` instead.
+    """
+    for name in CONFIGS:
         assert "smiles_file" not in load(name)["parameters"], name
 
 
-def test_inception_only_on_de_novo_configs():
-    """Upstream guards inception on model_type == 'Reinvent' (setup/inception.py)."""
+def test_de_novo_configs_carry_inception():
+    """Upstream guards inception on model_type == 'Reinvent' (setup/inception.py).
+
+    It is the only route by which a known molecule reaches a de novo run, so a config
+    without it cannot carry the lead at all.
+    """
     for name in ("hit.json", "spec.json"):
         assert "inception" in load(name), name
-    for name in ("lead_m2m.json", "lead_libinvent.json"):
-        assert "inception" not in load(name), name
 
 
 def test_priors_resolve():
@@ -137,17 +137,3 @@ def test_priors_resolve():
             assert os.path.exists(path), f"{name}: {key}={ref} -> {path} missing"
 
 
-@pytest.mark.parametrize("sim_thr", [0.0, 0.4, 0.5, 0.6, 0.9, 1.0])
-def test_lead_runner_m2m_prior_exists_for_any_threshold(sim_thr):
-    """Every similarity floor a run may ask for resolves to a prior that is on disk.
-
-    Parameterised across the cutoff rather than over two fixed tiers: the threshold is a
-    free run parameter now, so a value the benchmark never names must still work.
-    """
-    from reinvent.utils.prior_registry import prior_registry
-
-    from reinvent4.reinvent_lead_runner import m2m_prior_for
-
-    ref = m2m_prior_for(sim_thr)
-    assert ref in prior_registry, f"sim_thr {sim_thr}: {ref} not in registry"
-    assert os.path.exists(prior_registry[ref]), f"sim_thr {sim_thr}: {prior_registry[ref]} missing"

@@ -12,9 +12,8 @@
 #   conda env          ->  $SCRATCH_ROOT/envs/reinvent4               (~8 GB with torch)
 #
 # REINVENT4 is pinned to tag v4.5.11 for two reasons:
-#   1. v4.5.11 still ships every prior in-repo (reinvent, libinvent, linkinvent and all
-#      five mol2mol flavours). Later versions moved priors to Zenodo, where the only
-#      published record has neither reinvent.prior nor any mol2mol_*.prior.
+#   1. v4.5.11 still ships its priors in-repo. Later versions moved them to Zenodo,
+#      where the published record has no reinvent.prior.
 #   2. Its pins (torch==2.5.1+cu124, numpy<2, rdkit>=2021, python>=3.10) coexist with the
 #      benchmark package. HEAD pins torch==2.12.0, numpy>=2 and pandas>=3.
 #
@@ -46,9 +45,7 @@ else
 fi
 
 missing=0
-for prior in reinvent libinvent linkinvent \
-             mol2mol_high_similarity mol2mol_medium_similarity \
-             mol2mol_mmp mol2mol_scaffold mol2mol_scaffold_generic; do
+for prior in reinvent; do
   if [ ! -f "$PRIOR_DIR/$prior.prior" ]; then
     echo "!!  missing prior: $PRIOR_DIR/$prior.prior"
     missing=1

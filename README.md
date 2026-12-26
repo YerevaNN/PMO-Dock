@@ -39,7 +39,7 @@ RDKit and **Open Babel 3.1.1** are required for docking. Pin this version in eve
 | **`genmol/`** | Discrete diffusion (GenMol) |
 | **`saturn/`** | Mamba/RNN RL with memory |
 | **`genetic_gfn/`** | GA + GFlowNet multi-objective search |
-| **`reinvent4/`** | REINVENT4 RL: de novo for hit/spec, seeded Mol2Mol / LibInvent for lead |
+| **`reinvent4/`** | REINVENT4 staged RL: one de novo SMILES-RNN across hit, lead and spec |
 
 Run `*_runner.py` from the repo root. Results go under `$OUT_DIR/<method>/...` (default `$PROJECT_ROOT/results`).
 
@@ -145,7 +145,7 @@ Constraint details: `benchmark/tasks.py`, `benchmark/spec_tasks.py`. Metrics: `b
 | **genmol** | Discrete diffusion model samples and mutates molecules; fragment vocabulary for hit/lead |
 | **saturn** | Prior/agent Mamba with RL, experience replay, and optional memory; JSON configs per task |
 | **genetic_gfn** | Genetic algorithm + GFlowNet over molecular graphs; multi-objective vector (docking, QED, SA, …) |
-| **reinvent4** | REINVENT4 staged RL (DAP augmented likelihood). De novo SMILES-RNN on hit/spec; **seeded** Mol2Mol / LibInvent on lead — the only method that takes the lead molecule as model input. Requires the docking HTTP service. See `reinvent4/README.md` |
+| **reinvent4** | REINVENT4 staged RL (DAP augmented likelihood). One de novo SMILES-RNN across all three task families; on lead the known active reaches the agent through inception's experience replay and the similarity constraint is carried by the reward. Requires the docking HTTP service. See `reinvent4/README.md` |
 
 **Category-best hyperparameters** (source of truth, including `exp-N` → grid mapping): **[`BEST_HPARAMS.md`](BEST_HPARAMS.md)**. Do not infer the freeze from a `best_*.yaml` filename.
 

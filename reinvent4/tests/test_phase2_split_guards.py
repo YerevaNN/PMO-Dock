@@ -105,7 +105,7 @@ def test_phase2_scripts_document_only_held_out_array_indices(script, documented)
 
 def test_lead_phase2_runs_delta_06_only():
     """0.4 is appendix F.3's transfer study and goes in no leaderboard column."""
-    path = os.path.join(PROJECT_ROOT, "reinvent4", "slurm", "phase2_lead_m2m.slurm")
+    path = os.path.join(PROJECT_ROOT, "reinvent4", "slurm", "phase2_lead_reinvent.slurm")
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
     assert 'SIM_THRESHOLDS="${SIM_THRESHOLDS:-0.6}"' in text

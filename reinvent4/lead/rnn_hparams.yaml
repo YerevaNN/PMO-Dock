@@ -1,6 +1,5 @@
 # Phase 1 validation grid for REINVENT4 **Reinvent** (the de-novo RNN) on lead tasks.
 #
-# This is NOT lead/hparams.yaml. That grid is Mol2Mol's: two of its five axes
 # (`temperature`, `distance_threshold`) are transformer-only and INERT for the RNN --
 # setup_sampler.py:62 gates `temperature` on TRANSFORMERS, and `.reinvent` is an RNN.
 # Sweeping them here would multiply the cost by 6 and measure nothing. A separate file
@@ -11,7 +10,6 @@
 # validation -> test logic as hit and spec, using the same RNN that produces the hit and
 # spec leaderboard rows. Before this file there was NO lead validation grid for either
 # generator -- the three existing lead trees (426164, 426165, 426560) are the warm-up
-# *mechanism* screen, all Mol2Mol, and mostly failed. See
 # reports/2026-12-08-yerevann-port/12-lead-state-and-the-rnn-question.md.
 #
 # 3 x 4 = 12 combinations -- deliberately the same size as the spec grid, so the cost is
@@ -48,14 +46,11 @@
 #                 the IdenticalMurckoScaffold filter inert: the bucket equals the whole
 #                 lead budget, so it can never fill. Dropped as an axis for two reasons.
 #                 It measured flat on spec (p=0.590, job 435095) and on hit. And the
-#                 argument that made it interesting for Mol2Mol does not transfer: that
-#                 argument is that Mol2Mol analogues SHARE the seed's Murcko scaffold, so
 #                 a bucket of 25 fills almost immediately. The RNN is de novo and its
 #                 scaffolds vary freely, so the filter was never likely to bind. Adding
 #                 it would have made this a 24-combination, 432,000-call grid -- twice
 #                 the spec grid -- to re-measure something measured flat twice.
 #
-#   temperature, distance_threshold -- Mol2Mol-only. See the header.
 #
 #   sample_strategy -- NEVER a grid axis anywhere in this repo; beamsearch is
 #                 deterministic and would make all three seeds identical.

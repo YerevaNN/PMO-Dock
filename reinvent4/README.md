@@ -4,11 +4,10 @@
 reference RL framework for generative molecular design. It enters this benchmark for two
 reasons:
 
-1. **Seeded generators.** Mol2Mol and LibInvent take a starting molecule as *input*. On
-   the lead task — stay within a Tanimoto radius of a known active while docking better —
-   the constraint is carried by the model, not only by the reward. No other method here
-   can do that; `saturn`, `genmol`, `genetic_gfn` and `genetic_chemllama` are all de
-   novo or mutation-based.
+1. **One algorithm across all three task families.** The same de novo `.reinvent` RNN
+   produces the hit, lead and spec rows, as every other method in the benchmark does.
+   On lead that means the similarity constraint is carried entirely by the reward, and
+   the known active reaches the agent only through inception's experience replay.
 2. **A clean ablation against `saturn`.** Both optimise the same DAP augmented-likelihood
    objective (`saturn` is built on REINVENT 3.2). REINVENT4 takes **one** gradient step
    per oracle batch; `saturn` takes N augmentation rounds with selective-purge replay. At
@@ -26,7 +25,7 @@ baseline and the only seeded generator in the set.
   `v4.5.11` pins `torch==2.5.1+cu124`, `numpy<2`, `rdkit>=2021`, python ≥3.10 — which
   coexists with the `benchmark` package.
 - HEAD moved the priors to [Zenodo](https://doi.org/10.5281/zenodo.15641296), whose only
-  published version has **neither `reinvent.prior` nor any `mol2mol_*.prior`**. `v4.5.11`
+  published version has **no `reinvent.prior`**. `v4.5.11`
   still carries all of them in-repo as plain git blobs.
 
 ## Install
@@ -145,15 +144,11 @@ sbatch reinvent4/slurm/spec.slurm http://<oracle-host>:5050
 ### lead (budget 1000) — the differentiating run
 
 ```bash
-# Mol2Mol, similarity tier 0.6 (prior .m2m_high; tier 04 uses .m2m_medium)
-sbatch reinvent4/slurm/lead.slurm http://<oracle-host>:5050
-
-# tier 0.4
-sbatch reinvent4/slurm/lead.slurm http://<oracle-host>:5050 --sim_thresholds 0.4
-
-# LibInvent, R-group decoration on the seed's Murcko scaffold
-sbatch reinvent4/slurm/lead.slurm http://<oracle-host>:5050 \
-  --generator libinvent --config_file reinvent4/configs/lead_libinvent.json
+python reinvent4/reinvent_lead_runner.py \
+  --config_file reinvent4/configs/lead_reinvent.json \
+  --oracle_name parp1 --start_mol_idx 0 1 2 --seeds 0 1 2 \
+  --sim_thresholds 0.6 --max_oracle_calls 1000 \
+  --oracle_url http://<oracle-host>:5050
 ```
 
 ### hparam sweeps
@@ -220,22 +215,12 @@ in equivalents for the two upstream symbols the component imports (`add_tag`,
   `DockingOracle.docking()`) so that its receptor constants and predicates are importable
   in envs without OpenBabel, which includes this one. Do not move that import back to
   module scope.
-- **Inception (experience replay) is Reinvent-RNN only.** `setup/inception.py` guards on
-  `model_type == "Reinvent"` and carries an explicit `FIXME` for Lib-/LinkInvent. So lead
-  runs get no replay while hit and spec do — a real asymmetry against `saturn`, which
-  replays everywhere. Report it rather than hiding it.
-- **LibInvent covers 14 of the 15 lead seeds.** `5ht1b` start molecule 2 is all scaffold
-  and has no R-groups to decorate; the runner raises and points at `--generator mol2mol`.
-- **Mol2Mol can spell 12 of the 15 lead seeds; the other three are seeded with a
-  neutralised copy.** Its 128-token vocabulary has no `[NH+]`, `[NH2+]` or `[N@H+]`, and
-  none of the six Mol2Mol priors does (job 451725). Worse, the transformer's
-  `Vocabulary.encode` has no `unk_token`, so it **deletes** an unknown token instead of
-  raising the way the RNN's inception check does — the run then spends its whole budget
-  on a molecule with an atom missing and says nothing. `reinvent4/m2m_seed.py` picks the
-  nearest form the vocabulary can spell, refuses one that would not itself satisfy the
-  run's `sim_thr`, and records the choice in `m2m_seed.json` beside the config. The
-  reward, the similarity gate and the leaderboard metric keep scoring the real lead. This
-  entry used to claim Mol2Mol covered all 15 as-is; it never did.
+- **Inception (experience replay) is Reinvent-RNN only.** `setup/inception.py` guards
+  on `model_type == "Reinvent"`. That is what makes it usable here: it is the single
+  route by which the lead molecule reaches a de novo agent. The prior's 34-token
+  vocabulary cannot spell every lead and `inception.py:129` raises rather than
+  skipping one it cannot tokenize, so `reinvent4/inception_seed.py` decides what is
+  seeded and each run records the outcome in its own `inception_seed.json`.
 - **Lead constraint windows follow `saturn`'s convention**: the per-protein docking, QED
   and SA windows come from `hit.<protein>`, with the similarity window from
   `lead.sim_<tier>`. `saturn`'s `HITOracle` hardcodes `[0.4, 1.0]` for similarity even on

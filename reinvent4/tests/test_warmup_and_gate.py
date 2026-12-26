@@ -39,7 +39,6 @@ from runner_common import (  # noqa: E402
 )
 
 CONFIG_DIR = os.path.join(PROJECT_ROOT, "reinvent4", "configs")
-SCREEN_GRID = os.path.join(PROJECT_ROOT, "reinvent4", "lead", "screen_hparams.yaml")
 
 # A lead and two neighbourhoods around it. The "far" molecules are deliberately nothing
 # like the lead, so no plausible fingerprint choice puts them above 0.4.
@@ -160,7 +159,7 @@ def test_gate_above_one_or_below_zero_is_refused(tmp_path):
 
 
 def lead_config(**warmup) -> dict:
-    with open(os.path.join(CONFIG_DIR, "lead_m2m.json"), "r", encoding="utf-8") as fh:
+    with open(os.path.join(CONFIG_DIR, "lead_reinvent.json"), "r", encoding="utf-8") as fh:
         cfg = json.load(fh)
     pmodock_params(cfg)["history_path"] = "/tmp/pmodock-test/history.csv"
     if warmup:
@@ -249,29 +248,6 @@ def test_set_budget_survives_a_warmup_stage_and_bounds_the_last_one():
 
 
 # ---- the grid ----------------------------------------------------------------------
-
-
-def test_screen_grid_is_eight_points_and_exp_zero_is_the_baseline():
-    with open(os.path.join(CONFIG_DIR, "lead_m2m.json"), "r", encoding="utf-8") as fh:
-        base = json.load(fh)
-    configs = expand_hparams(base, SCREEN_GRID)
-
-    assert len(configs) == 8
-
-    def resolve(cfg):
-        pmodock_params(cfg)["history_path"] = "/tmp/pmodock-test/history.csv"
-        spec = apply_warmup_stage(cfg, LEAD)
-        return spec["enabled"], pmodock_params(cfg)["dock_gate"], cfg["diversity_filter"]["bucket_size"]
-
-    resolved = [resolve(c) for c in configs]
-
-    # exp = 4*warmup + 2*gate + bucket, so exp-0 must be the shipped configuration.
-    assert resolved[0] == (False, 0.0, 1000)
-    assert resolved[7] == (True, 0.4, 25)
-    assert len(set(resolved)) == 8, "grid points must be distinct"
-
-
-# ---- the one that needs upstream installed -----------------------------------------
 
 
 def benchmark_similarity(smiles_list) -> np.ndarray:

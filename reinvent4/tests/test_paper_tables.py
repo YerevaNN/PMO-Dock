@@ -332,7 +332,7 @@ def test_every_published_row_covers_every_column():
 # Until 2026-12-26 this tool scored lead through `analyze_lead_screen.score_run`, whose
 # default applies the per-target HIT docking floor. The 2026-12-21 metric change removed
 # that floor and the tool had not followed, so the emitted row was computed with a filter
-# the benchmark no longer has. Job 504826 measured it: the Mol2Mol test row read 9.5000
+# the benchmark no longer has. Job 504826 measured the gap on real runs
 # instead of 9.7704, seven of its 27 runs forced into fallback by a bar their own seed
 # molecules do not clear. These tests fail if the floor comes back.
 

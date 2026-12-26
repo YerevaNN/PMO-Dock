@@ -41,7 +41,7 @@ THE LEAD SCORER CHANGED 2026-12-26. It was `analyze_lead_screen.score_run`, whos
 default `floor="hit"` applies the per-target HIT docking floor -- `parp1` 10.00, `fa7`
 8.50, `5ht1b` 8.7845 -- on top of QED, SA and similarity. The 2026-12-21 metric change
 removed that floor, and this file had not followed. Job 504826 measured the cost on the
-three lead Phase 2 roots: the RNN rows moved 8.8111 -> 8.8481, and the **Mol2Mol row
+the lead Phase 2 roots: the RNN row moved 8.8111 -> 8.8370.
 moved 9.5000 -> 9.7704**, seven of its 27 runs having been forced into fallback by a bar
 their own seed molecules do not clear. `parp1` [2] lost about 1.5 kcal/mol on all three
 seeds that way.
@@ -51,8 +51,7 @@ The superseded rule is still computed, as `paper_rule_test` -- the published row
 number comparable with them. It is reported and never selected on.
 
 TWO ROWS, NOT ONE. `--method` labels the row. Since 2026-12-26 REINVENT4 enters the
-leaderboard as `REINVENT4-RNN` and `REINVENT4-Mol2Mol`, which are different models and
-are not combined; every root argument is optional, so a lead-only Mol2Mol row is one
+leaderboard under `--method`; every root argument is optional, so a one-family row is one
 invocation with `--lead-validation` and `--lead-test` alone.
 
 WHAT A LEAD CELL IS MADE OF IS PRINTED BESIDE IT. `attribution_{validation,test}` splits
@@ -508,7 +507,7 @@ def main() -> int:
         ("hit", args.hit_validation, args.hit_test),
         ("spec", args.spec_validation, args.spec_test),
     ):
-        # A row need not cover every family. REINVENT4-Mol2Mol is a lead-only row, so a
+        # A row need not cover every family: a lead-only row is legitimate, so a
         # category with no roots at all is absent from the output rather than refused --
         # which is different from a category whose grid is INCOMPLETE, still a refusal.
         if not spec_args and not test_root:

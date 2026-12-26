@@ -96,3 +96,16 @@ reinvent4/priors/
 # ignored to keep the repo code-only; they are in git now because they are needed to
 # continue experiments on a second machine, and because the lab notebook is only useful
 # where the code is. See reports/MACHINES.md for what is machine-specific in them.
+
+# ---------------------------------------------------------------------------
+# Local-only: this is a research checkout as well as the published benchmark.
+# The lab notebook, the cluster launchers, the agent tooling and the frozen
+# hyperparameter table are all specific to the machines we run on, and none of
+# them is part of the benchmark a reader of the paper needs. They stay tracked
+# on the `reinvent4` working branch and are excluded from `main`.
+# ---------------------------------------------------------------------------
+reports/
+*/slurm/
+*.slurm
+.claude/
+BEST_HPARAMS.md

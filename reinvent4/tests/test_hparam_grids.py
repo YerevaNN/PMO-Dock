@@ -21,11 +21,14 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_
 REINVENT4_DIR = os.path.join(PROJECT_ROOT, "reinvent4")
 CONFIG_DIR = os.path.join(REINVENT4_DIR, "configs")
 
+# Every config this package ships. All drive the de novo `.reinvent` RNN.
+CONFIGS = ["hit.json", "spec.json", "lead_reinvent.json"]
+
 # (grid file, the base config it is applied to)
 GRIDS = [
     ("hit/hparams.yaml", "hit.json"),
     ("spec/hparams.yaml", "spec.json"),
-    ("lead/hparams.yaml", "lead_m2m.json"),
+    ("lead/rnn_hparams.yaml", "lead_reinvent.json"),
 ]
 
 LEAD_BUDGET = 1000
@@ -95,21 +98,21 @@ def test_filter_type_is_not_an_axis_beside_a_non_filling_bucket(grid, config):
         )
 
 
-@pytest.mark.parametrize("name", ["lead_m2m.json", "lead_libinvent.json"])
-def test_lead_diversity_filter_cannot_silently_throttle(name):
-    """A lead config's DF bucket must not be fillable inside the lead budget by default.
+def test_lead_diversity_filter_cannot_silently_throttle():
+    """The lead config's DF bucket must not be fillable inside the lead budget.
 
-    Both lead configs declare a top-level `IdenticalMurckoScaffold` filter, which
-    `run_staged_learning.py:278` honours. Mol2Mol analogues and LibInvent decorations
-    both largely share the seed's Murcko scaffold -- the scaffold the task exists to
-    preserve -- so at the inherited `bucket_size: 25` every molecule after the 25th
-    scoring >= `minscore` gets a training reward of 0, for the remaining ~975 of a 1000
-    budget. `history.csv` is written pre-DF so the *metrics* stay correct, which is
-    precisely why this would not have shown up as a failure.
+    The config declares a top-level `IdenticalMurckoScaffold` filter, which
+    `run_staged_learning.py:278` honours. A lead run concentrates on one region of
+    chemical space -- the region the task exists to stay in -- so at the inherited
+    `bucket_size: 25` every molecule after the 25th scoring >= `minscore` gets a
+    training reward of 0, for the remaining ~975 of a 1000 budget. `history.csv` is
+    written pre-filter, so the *metrics* stay correct, which is precisely why this
+    would not show up as a failure.
 
-    The default is therefore a bucket as large as the budget (never fills). The 25 arm
-    survives as a measured axis in `lead/hparams.yaml`, not as an inherited default.
+    The default is therefore a bucket as large as the budget, which can never fill.
+    `bucket_size: 25` survives as a measured sweep axis, not as an inherited default.
     """
+    name = "lead_reinvent.json"
     df = load_config(name)["diversity_filter"]
     assert df["bucket_size"] >= LEAD_BUDGET, (
         f"{name}: bucket_size {df['bucket_size']} can fill inside the {LEAD_BUDGET} "
@@ -117,27 +120,18 @@ def test_lead_diversity_filter_cannot_silently_throttle(name):
     )
 
 
-def test_temperature_only_where_it_is_live():
-    """`temperature` belongs to the Mol2Mol config and no other.
+def test_no_config_sets_a_sampler_key_its_model_ignores():
+    """`temperature` is read only for transformers; every config here drives an RNN.
 
-    `setup_sampler.py:16` gates it on TRANSFORMERS. `.reinvent` and `.libinvent` are
-    RNNs, so a temperature there is read by nobody -- and a grid axis over it would burn
-    a sweep arm producing identical runs.
+    `setup_sampler.py:16` gates it on TRANSFORMERS, so a temperature on `.reinvent` is
+    read by nobody -- and a sweep axis over it would burn arms producing identical runs.
+    Likewise `setup_sampler.py:37` forces `randomize_smiles` False for transformers, so
+    the flag is only meaningful here because these models are RNNs.
     """
-    assert "temperature" in load_config("lead_m2m.json")["parameters"]
-    for name in ("hit.json", "spec.json", "lead_libinvent.json"):
-        assert "temperature" not in load_config(name)["parameters"], name
-
-
-def test_randomize_smiles_matches_what_upstream_will_do():
-    """Mol2Mol's config must not claim a setting upstream overrides.
-
-    `setup_sampler.py:37` forces `randomize_smiles` to False for transformers and warns.
-    Leaving `true` in the config is harmless at runtime and misleading to every reader.
-    LibInvent is an RNN, where the flag is live, so it stays true there.
-    """
-    assert load_config("lead_m2m.json")["parameters"]["randomize_smiles"] is False
-    assert load_config("lead_libinvent.json")["parameters"]["randomize_smiles"] is True
+    for name in CONFIGS:
+        params = load_config(name)["parameters"]
+        assert "temperature" not in params, name
+        assert params["randomize_smiles"] is True, name
 
 
 # --- schema: needs REINVENT4 installed -------------------------------------------------
@@ -168,7 +162,7 @@ def test_every_grid_combination_validates(grid, config):
     [
         ("hit/hparams.yaml", "hit.json", 3 * 2 * 2),
         ("spec/hparams.yaml", "spec.json", 3 * 2 * 2),
-        ("lead/hparams.yaml", "lead_m2m.json", 2 * 2 * 2 * 3 * 2),
+        ("lead/rnn_hparams.yaml", "lead_reinvent.json", 3 * 4),
     ],
 )
 def test_grid_sizes_are_what_the_comments_claim(grid, config, expected):

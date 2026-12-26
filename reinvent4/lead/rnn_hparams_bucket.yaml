@@ -11,7 +11,6 @@
 # twelve more shards and about an hour of wall clock, so the cost argument no longer
 # holds and the axis is being measured rather than assumed.
 #
-# A second argument was given and it was WEAKER THAN IT LOOKED: that the Mol2Mol
 # rationale for the axis -- analogues share the seed's Murcko scaffold, so a bucket of 25
 # fills at once -- does not transfer to a de-novo model. True as far as it goes, but HIT
 # IS ALSO DE NOVO and sweeps this axis anyway, so "de novo" cannot be the reason to drop

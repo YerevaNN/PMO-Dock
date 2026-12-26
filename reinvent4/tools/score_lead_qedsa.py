@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Score the Mol2Mol lead grid on the QED+SA rule, one row per hyperparameter combination.
+"""Score a lead validation grid on the QED+SA rule, one row per hyperparameter combination.
 
     python reinvent4/tools/score_lead_qedsa.py \
-        --roots '/mnt/weka/$USER/results/sweeps/lead-mol2mol-453185/shard-*' --budget 1000
+        --roots '/mnt/weka/$USER/results/sweeps/lead-reinvent-436089/shard-*' --budget 1000
 
 THE METRIC, as the user specified it on 2026-12-19:
 
@@ -63,7 +63,7 @@ PRODUCED and that beat the seed -- the only count that distinguishes measuring a
 from measuring its starting material. `runs = earned + seed-win + no-improve`, with
 `seed-win` the runs that cleared the bar on a re-dock of the seed itself.
 
-FALLBACK IS COUNTED AS "DID NOT IMPROVE". A seeded Mol2Mol run holds its lead in
+FALLBACK IS COUNTED AS "DID NOT IMPROVE". A lead run holds its starting molecule in
 inception's replay memory and resamples it, so the seed molecule is normally IN the
 passer set at exactly its own docking score. Under a `best < seed` test the fallback
 would then never fire and the count would be uninformative. The test here is
@@ -129,7 +129,7 @@ KEEP_SIM = ("qed_score", "sa_score", "similarity_score")
 
 
 def grid_key(cfg: dict) -> tuple:
-    """Every axis `lead/hparams.yaml` varies, read from the run's own config."""
+    """Every axis the grid varies, read from the run's own config."""
     params = cfg.get("parameters") or {}
     learning = cfg.get("learning_strategy") or {}
     dfilter = cfg.get("diversity_filter") or {}
@@ -219,8 +219,8 @@ def main() -> int:
                          "only readable view when the roots hold one configuration")
     ap.add_argument("--allow-partial-axes", action="store_true",
                     help="keep runs whose config does not carry every axis of "
-                         "lead/hparams.yaml. `distance_threshold` and `temperature` are "
-                         "Mol2Mol-only, so the RNN generator's configs lack them; "
+                         "the grid. Axes a generator does not have are absent from "
+                         "its configs; "
                          "without this flag every RNN run is dropped as unreadable. "
                          "Unsafe on a grid, where two arms would collapse into one key")
     ap.add_argument("--require-test-split", action="store_true",
@@ -264,7 +264,7 @@ def main() -> int:
             key = grid_key(json.load(fh))
         if any(v is None for v in key) and not args.allow_partial_axes:
             unreadable.append(f"{cfg_path}: config does not carry all of {AXES}; "
-                              "pass --allow-partial-axes if this is not a Mol2Mol run")
+                              "pass --allow-partial-axes if the axis does not apply")
             continue
         try:
             got = score_run_qedsa(path, target, start_idx, exclude_lead=args.exclude_lead,
@@ -318,7 +318,6 @@ def main() -> int:
     print("        molecule's own docking score, the seed's score is reported instead.")
     print("THIS IS the lead metric as of 2026-12-21: the per-target hit docking floor was")
     print("dropped from the filter that day (13 of 15 seeds failed it). For the OLD rule,")
-    print("needed to compare against the published rows, see analyze_lead_grid.py.")
     print()
     print("ranked by mean score over all task x seed runs, best first.")
     print()

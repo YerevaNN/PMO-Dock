@@ -35,28 +35,6 @@ PLUGIN_DIR = os.path.join(REINVENT4_DIR, "plugins")
 # inside it.
 MAX_STEPS_SLACK = 20
 
-# Seeded generators need far more, and this is measured, not guessed. Mol2Mol samples
-# analogues of ONE start molecule, so it revisits the same molecules constantly and a
-# cached molecule costs a step without costing budget. Job 500401 screened all six lead
-# validation tasks at budget 1000, batch 32 (max_steps = 640) and EVERY run hit the step
-# ceiling having spent only part of its budget:
-#
-#     task                 unique molecules   unique/step   steps needed for 1000
-#     parp1 mol 0                       543         0.848                    1178
-#     parp1 mol 1                       194         0.303                    3298
-#     fa7   mol 0                       409         0.639                    1564
-#     fa7   mol 1                       517         0.808                    1237
-#     5ht1b mol 0                       320         0.500                    2000
-#     5ht1b mol 1                       164         0.256                    3902
-#
-# Runs at 16-54% of their intended budget, varying 3.3x between tasks. That is not a
-# tuning detail: a sweep would have compared configurations at different effective
-# budgets, and `temperature` and `distance_threshold` -- two of the grid's axes -- are
-# precisely the knobs that change the duplication rate, so the confound would have
-# tracked the thing being measured. 200 covers the worst case (122) with margin; the real
-# stop is still BudgetExhausted, and SLURM walltime is the real runaway guard.
-SEEDED_MAX_STEPS_SLACK = 200
-
 
 def extract_hparam_combinations(hparam_config: dict) -> list[tuple[str, list]]:
     """Flatten a nested hparam spec into ``[(dotted.path[idx], [values...]), ...]``."""
@@ -144,7 +122,7 @@ def set_budget(config: dict, budget: int, *, steps_slack: int = MAX_STEPS_SLACK)
     """Set the oracle budget and bound ``max_steps`` as a safety net.
 
     ``steps_slack`` is how many sampled batches a run may spend per batch of budget before
-    the stage is cut off. Pass ``SEEDED_MAX_STEPS_SLACK`` for Mol2Mol and the other seeded
+    the stage is cut off. Pass a larger ``steps_slack`` for a generator that revisits
     generators, whose duplication rate makes the default bind long before the budget does
     -- see that constant for the measurement.
     """
@@ -266,7 +244,7 @@ def check_budget_spent(history_csv: str, budget: int) -> str | None:
     return (
         f"{history_csv}: {rows} oracle calls, expected {budget} "
         f"({100.0 * rows / budget:.0f}% of budget). The run stopped before its budget was "
-        f"spent -- most likely max_steps bound first; see SEEDED_MAX_STEPS_SLACK."
+        f"spent -- most likely max_steps bound first; see set_budget's steps_slack."
     )
 
 

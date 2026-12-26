@@ -549,7 +549,7 @@ def render(fig, *, jobs, render_job, out_path):
       'table. It does not show the other three constraints; those are in '
       '<code>14-lead-distributions.html</code>. And it is one generator: the Reinvent '
       'RNN, de novo, with the seed reaching it only through inception replay memory. '
-      'No Mol2Mol lead validation grid has ever been run, and Mol2Mol generates analogues '
+      'No lead validation grid for this generator has been run. '
       'of the seed by construction &mdash; so these distributions say what this generator '
       'does, not what the task requires.</p>')
     w('<p><b>The lead molecule is excluded</b> from every panel. A seeded run resamples '

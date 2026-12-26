@@ -1,19 +1,18 @@
 """The de-novo Reinvent RNN on a lead task.
 
-`--generator reinvent` exists so the leaderboard can offer one REINVENT4 entry that is
-the SAME algorithm on hit, lead and spec, the way Saturn and every other method in the
-benchmark already is. The lead constraint is then carried entirely by the reward, and the
-lead molecule reaches the agent only through inception's replay memory.
+REINVENT4 appears on the leaderboard as one algorithm across hit, lead and spec, as
+every other method in the benchmark does. On lead that means the constraint is carried
+entirely by the reward and the lead molecule reaches the agent only through inception's
+replay memory.
 
 Two things make that wiring easy to get silently wrong, and both are pinned here:
 
-* `parameters.smiles_file` is the Mol2Mol/LibInvent input. The Reinvent parameters
-  section does not declare it and REINVENT4's config is `extra="forbid"`, so putting the
-  lead there aborts the run -- the same class of failure as the `lead_smiles` double-wrap
-  that killed all 72 warm-up runs of job 426165.
-* `max_steps`. The seeded generators need SEEDED_MAX_STEPS_SLACK because they revisit
-  their own analogues; a de-novo RNN does not. Carrying the seeded slack over would mask
-  a collapsed agent for 200x longer than the hit sweep allows.
+* `parameters.smiles_file` is how a seeded generator receives an input structure. The
+  Reinvent parameters section does not declare it and REINVENT4's config is
+  `extra="forbid"`, so putting the lead there aborts the run -- the same class of
+  failure as the `lead_smiles` double-wrap that killed all 72 warm-up runs of job 426165.
+* `max_steps`. A ceiling too high masks a collapsed agent; too low and the run is cut
+  off before it spends its budget.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ import pytest
 
 from benchmark.actives_loader import lead_seed_smiles
 from reinvent4 import reinvent_lead_runner
-from reinvent4.runner_common import MAX_STEPS_SLACK, SEEDED_MAX_STEPS_SLACK
+from reinvent4.runner_common import MAX_STEPS_SLACK
 
 BUDGET = 1000
 TARGET = "parp1"
@@ -34,7 +33,7 @@ START_MOL = 0
 
 
 def generate_configs(
-    tmp_path, monkeypatch, generator: str, config_file: str, extra_argv: list[str] | None = None
+    tmp_path, monkeypatch, config_file: str, extra_argv: list[str] | None = None
 ) -> list[dict]:
     """Drive the real runner and return every config.json it wrote.
 
@@ -51,7 +50,6 @@ def generate_configs(
         [
             "reinvent_lead_runner.py",
             "--config_file", config_file,
-            "--generator", generator,
             "--oracle_name", TARGET,
             "--start_mol_idx", str(START_MOL),
             "--seeds", "0",
@@ -77,7 +75,7 @@ def lead() -> str:
 
 def test_reinvent_generator_feeds_the_lead_through_inception_only(tmp_path, monkeypatch, lead):
     (cfg,) = generate_configs(
-        tmp_path, monkeypatch, "reinvent", "reinvent4/configs/lead_reinvent.json"
+        tmp_path, monkeypatch, "reinvent4/configs/lead_reinvent.json"
     )
 
     smiles_file = cfg["inception"]["smiles_file"]
@@ -90,10 +88,10 @@ def test_reinvent_generator_feeds_the_lead_through_inception_only(tmp_path, monk
     assert cfg["parameters"]["agent_file"] == ".reinvent"
 
 
-def test_reinvent_generator_scores_the_same_lead_reward_as_mol2mol(tmp_path, monkeypatch, lead):
-    """The point of the variant: same task, same 0-1 reward, different generator."""
+def test_the_lead_reward_is_configured_for_the_real_lead(tmp_path, monkeypatch, lead):
+    """The reward must score against the lead itself, at the run's own threshold."""
     (cfg,) = generate_configs(
-        tmp_path, monkeypatch, "reinvent", "reinvent4/configs/lead_reinvent.json"
+        tmp_path, monkeypatch, "reinvent4/configs/lead_reinvent.json"
     )
     params = reinvent_lead_runner.pmodock_params(cfg)
     assert params["lead_smiles"] == lead
@@ -104,53 +102,68 @@ def test_reinvent_generator_scores_the_same_lead_reward_as_mol2mol(tmp_path, mon
 
 def test_reinvent_generator_takes_the_de_novo_step_slack(tmp_path, monkeypatch):
     (cfg,) = generate_configs(
-        tmp_path, monkeypatch, "reinvent", "reinvent4/configs/lead_reinvent.json"
+        tmp_path, monkeypatch, "reinvent4/configs/lead_reinvent.json"
     )
     batch_size = cfg["parameters"]["batch_size"]
     assert cfg["stage"][-1]["max_steps"] == math.ceil(BUDGET / batch_size) * MAX_STEPS_SLACK
-    assert MAX_STEPS_SLACK != SEEDED_MAX_STEPS_SLACK  # the assertion above is not vacuous
+
+    # Not vacuous: the same arithmetic with a different slack gives a different ceiling,
+    # so the assertion above is pinning MAX_STEPS_SLACK and not an accident of the
+    # budget and batch size.
+    (other,) = generate_configs(
+        tmp_path / "other",
+        monkeypatch,
+        "reinvent4/configs/lead_reinvent.json",
+        extra_argv=["--max_steps_slack", str(MAX_STEPS_SLACK + 1)],
+    )
+    assert other["stage"][-1]["max_steps"] != cfg["stage"][-1]["max_steps"]
 
 
-def test_mol2mol_still_feeds_the_lead_as_model_input(tmp_path, monkeypatch, lead):
-    """The contrast case. Without it the test above would pass on a runner that had
-    stopped writing `parameters.smiles_file` for every generator."""
+def test_the_runner_never_writes_the_lead_as_model_input(tmp_path, monkeypatch, lead):
+    """The contrast the inception test needs to mean anything.
+
+    Without this, `"smiles_file" not in cfg["parameters"]` would also pass on a runner
+    that had stopped writing the lead ANYWHERE -- an agent optimising a similarity
+    constraint against a molecule it was never given. So assert both halves: the lead is
+    on disk and recorded, and it is not wired into the model's input.
+    """
     (cfg,) = generate_configs(
-        tmp_path, monkeypatch, "mol2mol", "reinvent4/configs/lead_m2m.json"
+        tmp_path, monkeypatch, "reinvent4/configs/lead_reinvent.json"
     )
-    with open(cfg["parameters"]["smiles_file"], encoding="utf-8") as fh:
-        assert fh.read().strip() == lead
-    assert "inception" not in cfg
-    assert cfg["stage"][-1]["max_steps"] == (
-        math.ceil(BUDGET / cfg["parameters"]["batch_size"]) * SEEDED_MAX_STEPS_SLACK
-    )
+    assert "smiles_file" not in cfg["parameters"]
 
+    # The lead IS present -- through inception, and written beside the run.
+    with open(cfg["inception"]["smiles_file"], encoding="utf-8") as fh:
+        assert fh.read().strip() == lead
+    seed_dir = os.path.dirname(cfg["inception"]["smiles_file"])
+    with open(os.path.join(seed_dir, "seed.smi"), encoding="utf-8") as fh:
+        assert fh.read().strip() == lead
+    assert reinvent_lead_runner.pmodock_params(cfg)["lead_smiles"] == lead
 
 def test_max_steps_slack_override_lifts_the_ceiling_and_nothing_else(tmp_path, monkeypatch):
     """`--max_steps_slack` exists to redo runs the ceiling truncated, and must touch
     nothing but the ceiling.
 
-    21.2 % of the Mol2Mol lead validation grid stopped short of its budget on the step
-    ceiling rather than on walltime or a crash (jobs 453185 / 461750 / 461916, audited in
-    job 474346). reinvent4/slurm/lead_rerun_truncated.slurm redoes the affordable third
-    of them with the ceiling raised. If the flag silently changed the budget, the
-    similarity threshold or anything else, the repaired cells would not be comparable
-    with the 702 that finished first time -- which is the entire point of repairing them.
+    A run cut off by the ceiling has spent only part of its budget, so it is not
+    comparable with one that finished. Repairing such a run means raising the ceiling
+    and nothing else: if the flag silently moved the budget, the similarity threshold or
+    any other field, the repaired cell would differ from the ones it is compared with
+    for a second reason, which defeats the repair.
     """
     slack = 3000
     (cfg,) = generate_configs(
         tmp_path,
         monkeypatch,
-        "mol2mol",
-        "reinvent4/configs/lead_m2m.json",
+        "reinvent4/configs/lead_reinvent.json",
         extra_argv=["--max_steps_slack", str(slack)],
     )
     batch_size = cfg["parameters"]["batch_size"]
     assert cfg["stage"][-1]["max_steps"] == math.ceil(BUDGET / batch_size) * slack
-    assert slack != SEEDED_MAX_STEPS_SLACK  # the assertion above is not vacuous
+    assert slack != MAX_STEPS_SLACK  # the assertion above is not vacuous
 
     other = tmp_path / "default"
     (default_cfg,) = generate_configs(
-        other, monkeypatch, "mol2mol", "reinvent4/configs/lead_m2m.json"
+        other, monkeypatch, "reinvent4/configs/lead_reinvent.json"
     )
 
     def differing_leaves(a, b, path=""):
@@ -188,12 +201,12 @@ def test_max_steps_slack_override_lifts_the_ceiling_and_nothing_else(tmp_path, m
     assert raised > default, (raised, default)
 
 
-def test_omitting_the_flag_leaves_the_seeded_default_in_place(tmp_path, monkeypatch):
+def test_omitting_the_flag_leaves_the_measured_default_in_place(tmp_path, monkeypatch):
     """The override must be opt-in. A default that drifted to the raised ceiling would
     turn the budget guard into a walltime guard for every future sweep."""
     (cfg,) = generate_configs(
-        tmp_path, monkeypatch, "mol2mol", "reinvent4/configs/lead_m2m.json"
+        tmp_path, monkeypatch, "reinvent4/configs/lead_reinvent.json"
     )
     assert cfg["stage"][-1]["max_steps"] == (
-        math.ceil(BUDGET / cfg["parameters"]["batch_size"]) * SEEDED_MAX_STEPS_SLACK
+        math.ceil(BUDGET / cfg["parameters"]["batch_size"]) * MAX_STEPS_SLACK
     )
