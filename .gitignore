@@ -110,9 +110,12 @@ reports/
 .claude/
 CLAUDE.md
 
+# Tests live with the work, not with the published benchmark. Writing them is
+# encouraged; shipping them is not. Any directory named tests/, at any depth.
+tests/
+
 # The chemllama FAME line of work is developed on its own branch.
 genetic_chemllama/tools/
-genetic_chemllama/tests/
 genetic_chemllama/fame/
 
 # One-off analysis and figure scripts whose only entry point was a launcher.
