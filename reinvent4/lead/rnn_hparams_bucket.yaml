@@ -1,0 +1,30 @@
+# The other half of the lead validation grid: bucket_size = 25.
+#
+# rnn_hparams.yaml freezes `bucket_size` at 1000, the value at which the
+# IdenticalMurckoScaffold filter is inert, because the bucket equals the whole lead
+# budget and can never fill. That drops the axis hit and spec both sweep as
+# [25, budget]. Hit is also de novo and sweeps it anyway, so "de novo" is not a reason
+# to drop it -- the reason was the 12-combination budget, and this file spends it.
+#
+# Prior expectation, recorded before the runs: bucket_size = 25 should be neutral or
+# slightly worse. The diversity filter zeroes the reward for molecules repeating a
+# scaffold, which pushes the agent AWAY from whatever scaffold it has found, the lead's
+# included. On hit and spec that costs nothing the metric rewards; on lead the metric is
+# built around staying near one molecule.
+#
+# The same 12 combinations as rnn_hparams.yaml at the other bucket size, so the two
+# files together are the full 3 x 4 x 2 = 24-combination grid.
+#
+#   0: sigma=128 bs=8    4: sigma=256 bs=8    8: sigma=512 bs=8
+#   1: sigma=128 bs=16   5: sigma=256 bs=16   9: sigma=512 bs=16
+#   2: sigma=128 bs=32   6: sigma=256 bs=32  10: sigma=512 bs=32
+#   3: sigma=128 bs=64   7: sigma=256 bs=64  11: sigma=512 bs=64
+
+learning_strategy:
+  sigma: [128, 256, 512]
+
+parameters:
+  batch_size: [8, 16, 32, 64]
+
+diversity_filter:
+  bucket_size: [25]

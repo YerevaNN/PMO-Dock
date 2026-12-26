@@ -11,6 +11,7 @@ import multiprocessing
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from shutil import rmtree
@@ -67,6 +68,43 @@ def _aggregate_antitarget_affinities(runs: list[list[float]], agg: str) -> list[
     all_fail = np.all(fail, axis=0)
     per = np.where(np.isnan(per) | all_fail, _FAIL_AFFINITY, per)
     return per.tolist()
+
+
+# --- 3D geometry backend ----------------------------------------------------------
+#
+# `gen_3d` is the oracle's only unseeded stage, and it was the reason the oracle did not
+# reproduce at a fixed seed (11 of 16 molecules disagreed between two identical
+# parp1 runs, up to 1.5 kcal/mol). It was isolated: with the .mol held fixed,
+# qvina02 at `--seed 0` reproduced exactly, 0/16 moved on both parp1 (exhaustiveness 1)
+# and 6nzp (exhaustiveness 8, --cpu 2).
+#
+# Open Babel offers no way out. On the installed build (3.1.0, genmol env) every
+# `--gen3D` speed setting that it ACCEPTS still runs the stochastic conformer search --
+# `medium`/`better`/`best`/`dist` all gave 3/16 or fewer bit-identical repeats -- and the
+# two that would skip the search, `fast` and `fastest`, are silently IGNORED: obabel
+# drops the whole --gen3D, emits a hydrogen-less all-zero-coordinate file, and exits 0.
+# The Python API is no better: `pybel.make3D` and a bare `OBBuilder.Build` both differ
+# across processes. Open Babel seeds its RNG from the clock and exposes no seed.
+#
+# RDKit's ETKDGv3 at a fixed `randomSeed` IS reproducible across processes, and RDKit is
+# already a dependency of this repo. That is the deterministic backend.
+#
+# DEFAULT IS `obabel`, deliberately. Every number this benchmark has ever produced -- in
+# saturn/, genmol/, genetic_gfn/, genetic_chemllama/ and reinvent4/ -- came through Open
+# Babel geometry. Switching the default would silently rebase all of them at once, so it
+# is an explicit opt-in. See reports/2026-12-05-oracle-determinism/.
+DEFAULT_GEN3D_BACKEND = "obabel"
+_VALID_GEN3D_BACKENDS = frozenset({"obabel", "rdkit"})
+
+
+def gen3d_backend() -> str:
+    """Which 3D-geometry generator `gen_3d` uses: DOCKING_GEN3D_BACKEND, default obabel."""
+    backend = os.environ.get("DOCKING_GEN3D_BACKEND", DEFAULT_GEN3D_BACKEND).strip().lower()
+    if backend not in _VALID_GEN3D_BACKENDS:
+        raise ValueError(
+            f"DOCKING_GEN3D_BACKEND={backend!r} is not one of {sorted(_VALID_GEN3D_BACKENDS)}"
+        )
+    return backend
 
 
 def _obabel_executable() -> str:
@@ -195,21 +233,57 @@ class DockingOracle:
                     )
 
     def _make_temp_dir(self):
+        """Scratch for this oracle's ligand/dock files.
+
+        `DOCKING_TMP_DIR` wins; otherwise scratch goes under `OUT_DIR`, beside the run's
+        own results, which is what every launcher in this repo arranges.
+
+        CORRECTED 2026-12-09. This used to read `os.environ.get("OUT_DIR", "/tmp")` and
+        then build `<base>/tmp/<timestamp>/tmp<i>`. With OUT_DIR unset that is a FIXED
+        path, `/tmp/tmp`, under a world-writable root -- so the first user on a node to
+        create it owns it and every other user gets EACCES for as long as the node lives.
+        That is what happened on gpu08: all eleven receptors failed to
+        initialize with "[Errno 13] Permission denied: '/tmp/tmp/...'".
+
+        Two things are fixed here. Without OUT_DIR we now use `tempfile.mkdtemp`, which
+        creates a uniquely-named 0700 directory and cannot be squatted. With OUT_DIR set
+        -- every launcher, so the common path is unchanged -- a failure to create the
+        directory now raises an error that names the three variables that control it,
+        instead of surfacing as a bare PermissionError on a path the caller never chose.
+        """
         base = os.environ.get("DOCKING_TMP_DIR")
         if base:
             os.makedirs(base, exist_ok=True)
             return base
-        out = os.environ.get("OUT_DIR", "/tmp")
+
+        out = os.environ.get("OUT_DIR")
+        if not out:
+            # NOT a fixed path under a shared root. See the note above.
+            return tempfile.mkdtemp(prefix="pmo-dock-")
+
         t = time.time()
         i = 0
         while True:
             tmp = os.path.join(out, "tmp", f"{t:.4f}", f"tmp{i}")
             if not os.path.exists(tmp):
-                os.makedirs(tmp, exist_ok=True)
+                try:
+                    os.makedirs(tmp, exist_ok=True)
+                except OSError as exc:
+                    raise RuntimeError(
+                        f"docking scratch could not be created at {tmp!r}: {exc}. "
+                        f"It is built from OUT_DIR={out!r}; set OUT_DIR to a writable "
+                        f"directory, or set DOCKING_TMP_DIR to override the location "
+                        f"entirely. With neither set, a private temporary directory is "
+                        f"used instead."
+                    ) from exc
                 return tmp
             i += 1
 
-    def gen_3d(self, smi, ligand_mol_file):
+    def gen_3d(self, smi, ligand_mol_file, seed: int = 0):
+        """Write a 3D .mol for `smi`. `seed` is honoured only by the rdkit backend;
+        Open Babel has no seed to give it (see DEFAULT_GEN3D_BACKEND above)."""
+        if gen3d_backend() == "rdkit":
+            return self._gen_3d_rdkit(smi, ligand_mol_file, seed)
         obabel = _obabel_executable()
         argv = [obabel, f"-:{smi}", "--gen3D", "-O", ligand_mol_file]
         process = subprocess.Popen(
@@ -236,6 +310,55 @@ class DockingOracle:
                 process.stdout.close()
             if process.stderr and process.stderr != process.stdout:
                 process.stderr.close()
+
+    def _gen_3d_rdkit(self, smi, ligand_mol_file, seed: int = 0):
+        """ETKDGv3 at a fixed seed, then an MMFF94 minimisation.
+
+        Reproducible across processes, which is the whole point. There is deliberately
+        NO fallback to Open Babel when this fails: a silent fallback would make a run
+        look reproducible while a handful of molecules quietly were not, which is worse
+        than the failure. A molecule that cannot be embedded raises, and the caller
+        scores it `_FAIL_AFFINITY` exactly as it does an obabel failure.
+
+        One asymmetry with the obabel path: `self.timeout_gen3d` does not apply here.
+        It is a subprocess timeout, and this runs in-process, where there is nothing
+        safe to kill. ETKDG's own iteration limit is the only bound, so a pathologically
+        large molecule can take longer than 30 s. Not seen on anything this benchmark
+        generates; recorded because it is a real difference.
+        """
+        from rdkit import Chem
+        from rdkit.Chem import AllChem
+
+        mol = Chem.MolFromSmiles(smi)
+        if mol is None:
+            raise RuntimeError(f"rdkit could not parse SMILES: {smi[:120]}")
+        mol = Chem.AddHs(mol)
+
+        params = AllChem.ETKDGv3()
+        params.randomSeed = seed
+        if AllChem.EmbedMolecule(mol, params) != 0:
+            # Retry from random starting coordinates -- still seeded, so still
+            # reproducible. This rescues the strained cages ETKDG's distance-geometry
+            # start cannot place.
+            params = AllChem.ETKDGv3()
+            params.randomSeed = seed
+            params.useRandomCoords = True
+            if AllChem.EmbedMolecule(mol, params) != 0:
+                raise RuntimeError(f"rdkit could not embed 3D coords: {smi[:120]}")
+
+        # Minimisation is a deterministic gradient descent either way. MMFF94 has no
+        # parameters for some elements; UFF covers everything RDKit can read.
+        try:
+            if AllChem.MMFFHasAllMoleculeParams(mol):
+                AllChem.MMFFOptimizeMolecule(mol, maxIters=500)
+            else:
+                AllChem.UFFOptimizeMolecule(mol, maxIters=500)
+        except Exception as e:  # a failed minimisation still leaves a usable embedding
+            logging.debug("rdkit minimisation failed for %s: %s", smi[:60], str(e)[:120])
+
+        Chem.MolToMolFile(mol, ligand_mol_file)
+        if not os.path.exists(ligand_mol_file) or os.path.getsize(ligand_mol_file) == 0:
+            raise RuntimeError(f"rdkit produced no mol file: {ligand_mol_file}")
 
     def docking(
         self,
@@ -306,7 +429,7 @@ class DockingOracle:
         ligand_pdbqt = f"{self.temp_dir}/ligand_{tid}_{idx}.pdbqt"
         dock_pdbqt = f"{self.temp_dir}/dock_{tid}_{idx}.pdbqt"
         try:
-            self.gen_3d(smi, ligand_mol)
+            self.gen_3d(smi, ligand_mol, seed=seed)
         except Exception as e:
             logging.warning("gen_3d error for molecule %s: %s", idx, str(e)[:200])
             self._cleanup([ligand_mol, ligand_pdbqt, dock_pdbqt])
@@ -396,6 +519,7 @@ __all__ = [
     "ANTITARGET_RECEPTORS",
     "DEFAULT_ANTITARGET_DOCK_AGG",
     "DEFAULT_ANTITARGET_DOCK_REPEATS",
+    "DEFAULT_GEN3D_BACKEND",
     "DEFAULT_HIT_EXHAUSTIVENESS",
     "DEFAULT_SPEC_EXHAUSTIVENESS",
     "TARGET_BOX",
@@ -403,6 +527,7 @@ __all__ = [
     "DockingVina",
     "antitarget_dock_settings",
     "default_exhaustiveness",
+    "gen3d_backend",
     "is_antitarget_receptor",
     "quickvina_predictor",
 ]

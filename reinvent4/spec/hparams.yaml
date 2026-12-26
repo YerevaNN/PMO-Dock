@@ -1,0 +1,36 @@
+# Phase 1 validation sweep for REINVENT4 on spec tasks (6nzp + antitarget). 3 x 2 x 2 = 12 combinations.
+#
+# Same axes as hit: spec is also de novo, only the reward differs.
+#
+# Axes:
+#   sigma       -- REINVENT4 defaults to 128; saturn's best on spec is 512. Bracket both and
+#                  put 256 between them.
+#   batch_size  -- a smaller batch buys more gradient steps per oracle call, which is what
+#                  REINVENT4 lacks relative to saturn's augmentation rounds. This turned
+#                  out not to matter: over 360 runs the axis is not significant
+#                  (F=3.49, p=0.0625) and the point estimate favours the LARGER batch.
+#                  The axis is kept because it is the one worth testing, not because the
+#                  prediction held.
+#   bucket_size -- whether the scaffold filter fires AT ALL, not which filter fires. 25 is
+#                  upstream's example value and fills early; 3000 equals the oracle budget,
+#                  so the bucket never fills and the filter degrades to its global SMILES
+#                  memory (diversity_filter.py:88).
+#
+# `type` and `bucket_size` must not BOTH be axes: at bucket_size 3000 the bucket never
+# fills, so IdenticalMurckoScaffold and ScaffoldSimilarity behave identically and half the
+# grid would be duplicate runs. test_hparam_grids.py pins this.
+#
+# Deliberately absent:
+#   temperature     -- inert for the Reinvent RNN. setup_sampler.py gates it on
+#                      TRANSFORMERS, which `.reinvent` is not.
+#   sample_strategy -- never an axis anywhere here. beamsearch sets beam width =
+#                      batch_size and is deterministic, so every seed would produce the
+#                      same molecules and this method alone would report zero seed spread.
+learning_strategy:
+  sigma: [128, 256, 512]
+
+parameters:
+  batch_size: [32, 64]
+
+diversity_filter:
+  bucket_size: [25, 3000]

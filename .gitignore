@@ -71,9 +71,54 @@ reinvent4/priors/
 !genetic_chemllama/slurm/*.slurm
 !benchmark/slurm/*.slurm
 
-# Experiment reports: working notes, run logs and analyses. See reports/README.md for
-# the layout. Kept out of git so the repo stays code-only.
-reports/
+# The `*rerun*` rule above is for ad-hoc scratch, but it is a bare name fragment and so
+# it also swallows anything whose name legitimately contains the word. It silently hid
+# reports/2026-12-08-yerevann-port/34-what-the-rerun-would-cost.md (renamed), and then
+# these two, which are NOT scratch: lead_rerun_truncated.slurm reads the manifest from
+# the repo, so an untracked manifest means job 479206 cannot be reproduced from a clean
+# checkout. `git status` gives no warning when a new file lands on an ignore rule --
+# check with `git check-ignore -v` after adding one whose name contains `rerun` or `plot`.
+!reinvent4/lead/rerun_truncated_cells.tsv
+!reinvent4/tests/test_lead_rerun_manifest.py
 
+# Same trap, third occurrence: `*rerun*` and `*plot*` also catch report files, whose
+# names describe their subject and so legitimately contain both words. The lab notebook
+# holds prose and small verbatim job outputs only -- nothing large is allowed there by
+# policy (reports/README.md) -- so re-include its text wholesale rather than negating a
+# filename at a time. Scoped to .md and .txt so this cannot accidentally re-include a
+# cache directory or a binary.
+!reports/**/*.md
+!reports/**/*.txt
+
+/reinvent4/paper/
+
+# reports/, .claude/ and CLAUDE.md are tracked as of 2026-12-04. They were previously
+# ignored to keep the repo code-only; they are in git now because they are needed to
+# continue experiments on a second machine, and because the lab notebook is only useful
+# where the code is. See reports/MACHINES.md for what is machine-specific in them.
+
+# ---------------------------------------------------------------------------
+# Local-only: this is a research checkout as well as the published benchmark.
+# The lab notebook, the cluster launchers, the agent tooling and the frozen
+# # machine profile are specific to the machines we run on, and none of them is
+# part of the benchmark a reader of the paper needs. They stay tracked
+# on the `reinvent4` working branch and are excluded from `main`.
+# ---------------------------------------------------------------------------
+reports/
+*/slurm/
+*.slurm
 .claude/
 CLAUDE.md
+
+# Tests live with the work, not with the published benchmark. Writing them is
+# encouraged; shipping them is not. Any directory named tests/, at any depth.
+tests/
+
+# The chemllama FAME line of work is developed on its own branch.
+genetic_chemllama/tools/
+genetic_chemllama/fame/
+
+# One-off analysis and figure scripts whose only entry point was a launcher.
+reinvent4/tools/lead_near_misses.py
+reinvent4/tools/render_hit_figures.py
+reinvent4/tools/render_lead_distributions.py

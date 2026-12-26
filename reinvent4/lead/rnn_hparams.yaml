@@ -1,0 +1,47 @@
+# Phase 1 validation grid for REINVENT4 on lead tasks. 3 x 4 = 12 combinations,
+# the same size as the spec grid: 12 x 6 validation tasks x 3 seeds = 216 runs x 1000
+# calls.
+#
+# Axes:
+#   sigma      -- the same three levels hit and spec sweep, so the lead row is selected
+#                 over the same space as the other two families rather than a bespoke
+#                 one. Measured flat on both, so the prior expectation is flat here too.
+#
+#   batch_size -- the axis this grid is really for, and the one place it deviates from
+#                 hit and spec, which sweep [32, 64]. At a budget of 1000 the batch size
+#                 IS the gradient-step count: 1000/64 is about 16 steps, 1000/8 about
+#                 125. An early pilot generated 2997 molecules across three validation
+#                 tasks and moved the mean Tanimoto to the lead not at all -- 0.114 over
+#                 the first 50 molecules, 0.113 over the last 50, against a threshold of
+#                 0.6. The diagnosis is that ~31 gradient steps cannot pull a de novo RNN
+#                 into a similarity basin, and step count is the only axis here that
+#                 addresses it. So the range runs DOWN (8, 16) as well as across the
+#                 sanctioned (32, 64); keeping 32 and 64 means the grid still contains
+#                 the sanctioned corner, so the extension costs two levels and risks
+#                 nothing.
+#
+# Deliberately absent:
+#   bucket_size     -- frozen at 1000, the value in configs/lead_reinvent.json, which
+#                      equals the lead budget and so makes the IdenticalMurckoScaffold
+#                      filter inert. Swept separately in rnn_hparams_bucket.yaml rather
+#                      than doubling this grid.
+#   temperature,    -- transformer-only and inert for an RNN: setup_sampler.py:62 gates
+#   distance_          `temperature` on TRANSFORMERS, and `.reinvent` is an RNN.
+#   threshold
+#   sample_strategy -- never an axis anywhere here; beamsearch is deterministic and would
+#                      make all three seeds identical.
+#   sim_thr         -- not a hyperparameter. It selects the task, not the configuration.
+#
+# Index order is itertools.product over the keys below in file order
+# (runner_common.extract_hparam_combinations), i.e. exp = sigma_index * 4 + batch_index:
+#
+#   0: sigma=128 bs=8    4: sigma=256 bs=8    8: sigma=512 bs=8
+#   1: sigma=128 bs=16   5: sigma=256 bs=16   9: sigma=512 bs=16
+#   2: sigma=128 bs=32   6: sigma=256 bs=32  10: sigma=512 bs=32
+#   3: sigma=128 bs=64   7: sigma=256 bs=64  11: sigma=512 bs=64
+
+learning_strategy:
+  sigma: [128, 256, 512]
+
+parameters:
+  batch_size: [8, 16, 32, 64]
