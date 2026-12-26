@@ -1,73 +1,45 @@
-# Phase 1 validation grid for REINVENT4 **Reinvent** (the de-novo RNN) on lead tasks.
-#
-# (`temperature`, `distance_threshold`) are transformer-only and INERT for the RNN --
-# setup_sampler.py:62 gates `temperature` on TRANSFORMERS, and `.reinvent` is an RNN.
-# Sweeping them here would multiply the cost by 6 and measure nothing. A separate file
-# rather than a flag on the old one, so that neither grid can silently acquire the
-# other's axes.
-#
-# WHY THIS GRID EXISTS. The user's directive (2026-12-09) is that lead gets the same
-# validation -> test logic as hit and spec, using the same RNN that produces the hit and
-# spec leaderboard rows. Before this file there was NO lead validation grid for either
-# generator -- the three existing lead trees (426164, 426165, 426560) are the warm-up
-# reports/2026-12-08-yerevann-port/12-lead-state-and-the-rnn-question.md.
-#
-# 3 x 4 = 12 combinations -- deliberately the same size as the spec grid, so the cost is
-# a known quantity: 12 x 6 validation tasks x 3 seeds = 216 runs x 1000 calls = 216,000
-# calls, exactly what the spec grid spent.
+# Phase 1 validation grid for REINVENT4 on lead tasks. 3 x 4 = 12 combinations,
+# the same size as the spec grid: 12 x 6 validation tasks x 3 seeds = 216 runs x 1000
+# calls.
 #
 # Axes:
-#   sigma      -- the same three levels the hit and spec grids swept, so the lead row is
-#                 selected over the same space as the other two families rather than a
-#                 bespoke one. Measured FLAT on both (hit, job 428498; spec, job 435095
-#                 at p=0.835), so the prior expectation is flat here too.
+#   sigma      -- the same three levels hit and spec sweep, so the lead row is selected
+#                 over the same space as the other two families rather than a bespoke
+#                 one. Measured flat on both, so the prior expectation is flat here too.
 #
-#   batch_size -- THE AXIS THIS GRID IS REALLY FOR, and the one place it deviates from
-#                 hit/spec, which swept [32, 64]. At a budget of 1000 the batch size IS
-#                 the gradient-step count: 1000/64 = ~16 steps, 1000/8 = ~125. The RNN
-#                 pilot (job 427588, re-derived independently as job 432679) generated
-#                 2997 molecules across three validation tasks and moved the mean
-#                 Tanimoto-to-lead not at all -- 0.114 over the first 50 molecules,
-#                 0.113 over the last 50 -- against a threshold of 0.6. Its best single
-#                 molecule reached 0.300. The diagnosis is that ~31 gradient steps is not
-#                 enough signal to pull a de-novo RNN into a similarity basin, and
-#                 step count is the ONLY axis in this grid that addresses it.
-#
-#                 So the range runs DOWN (8, 16) as well as across the sanctioned
-#                 (32, 64). **This is a deviation from the hit/spec axis range and is
-#                 recorded as one.** The justification is that the sanctioned range was
-#                 chosen for a budget of 3000, where 32 buys ~94 steps; at lead's 1000 it
-#                 buys ~31. Keeping 32 and 64 means the grid still contains the
-#                 sanctioned corner, so nothing is lost by the extension -- if 32 or 64
-#                 wins, the deviation cost two extra levels and changed no conclusion.
+#   batch_size -- the axis this grid is really for, and the one place it deviates from
+#                 hit and spec, which sweep [32, 64]. At a budget of 1000 the batch size
+#                 IS the gradient-step count: 1000/64 is about 16 steps, 1000/8 about
+#                 125. An early pilot generated 2997 molecules across three validation
+#                 tasks and moved the mean Tanimoto to the lead not at all -- 0.114 over
+#                 the first 50 molecules, 0.113 over the last 50, against a threshold of
+#                 0.6. The diagnosis is that ~31 gradient steps cannot pull a de novo RNN
+#                 into a similarity basin, and step count is the only axis here that
+#                 addresses it. So the range runs DOWN (8, 16) as well as across the
+#                 sanctioned (32, 64); keeping 32 and 64 means the grid still contains
+#                 the sanctioned corner, so the extension costs two levels and risks
+#                 nothing.
 #
 # Deliberately absent:
-#   bucket_size -- frozen at 1000 (the value in configs/lead_reinvent.json), which makes
-#                 the IdenticalMurckoScaffold filter inert: the bucket equals the whole
-#                 lead budget, so it can never fill. Dropped as an axis for two reasons.
-#                 It measured flat on spec (p=0.590, job 435095) and on hit. And the
-#                 a bucket of 25 fills almost immediately. The RNN is de novo and its
-#                 scaffolds vary freely, so the filter was never likely to bind. Adding
-#                 it would have made this a 24-combination, 432,000-call grid -- twice
-#                 the spec grid -- to re-measure something measured flat twice.
+#   bucket_size     -- frozen at 1000, the value in configs/lead_reinvent.json, which
+#                      equals the lead budget and so makes the IdenticalMurckoScaffold
+#                      filter inert. Swept separately in rnn_hparams_bucket.yaml rather
+#                      than doubling this grid.
+#   temperature,    -- transformer-only and inert for an RNN: setup_sampler.py:62 gates
+#   distance_          `temperature` on TRANSFORMERS, and `.reinvent` is an RNN.
+#   threshold
+#   sample_strategy -- never an axis anywhere here; beamsearch is deterministic and would
+#                      make all three seeds identical.
+#   sim_thr         -- not a hyperparameter. It selects the task, not the configuration.
 #
-#
-#   sample_strategy -- NEVER a grid axis anywhere in this repo; beamsearch is
-#                 deterministic and would make all three seeds identical.
-#
-#   sim_thr     -- not a hyperparameter. It selects the task, not the configuration.
-#                 delta = 0.6 only; 0.4 is the appendix F.3 transfer study.
-#
-# Index order is itertools.product over the keys BELOW IN FILE ORDER (runner_common.py
-# expand_hparams), i.e. index = sigma_index * 4 + batch_index:
+# Index order is itertools.product over the keys below in file order
+# (runner_common.extract_hparam_combinations), i.e. exp = sigma_index * 4 + batch_index:
 #
 #   0: sigma=128 bs=8    4: sigma=256 bs=8    8: sigma=512 bs=8
 #   1: sigma=128 bs=16   5: sigma=256 bs=16   9: sigma=512 bs=16
 #   2: sigma=128 bs=32   6: sigma=256 bs=32  10: sigma=512 bs=32
 #   3: sigma=128 bs=64   7: sigma=256 bs=64  11: sigma=512 bs=64
-#
-# Index 2 (sigma=128, batch_size=32) is the frozen hit/spec row's configuration and the
-# one the pilot ran, so it is the natural screen corner.
+
 learning_strategy:
   sigma: [128, 256, 512]
 

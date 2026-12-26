@@ -100,13 +100,22 @@ reinvent4/priors/
 # ---------------------------------------------------------------------------
 # Local-only: this is a research checkout as well as the published benchmark.
 # The lab notebook, the cluster launchers, the agent tooling and the frozen
-# hyperparameter table are all specific to the machines we run on, and none of
-# them is part of the benchmark a reader of the paper needs. They stay tracked
+# # machine profile are specific to the machines we run on, and none of them is
+# part of the benchmark a reader of the paper needs. They stay tracked
 # on the `reinvent4` working branch and are excluded from `main`.
 # ---------------------------------------------------------------------------
 reports/
 */slurm/
 *.slurm
 .claude/
-BEST_HPARAMS.md
 CLAUDE.md
+
+# The chemllama FAME line of work is developed on its own branch.
+genetic_chemllama/tools/
+genetic_chemllama/tests/
+genetic_chemllama/fame/
+
+# One-off analysis and figure scripts whose only entry point was a launcher.
+reinvent4/tools/lead_near_misses.py
+reinvent4/tools/render_hit_figures.py
+reinvent4/tools/render_lead_distributions.py
