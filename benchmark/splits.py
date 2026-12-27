@@ -1,7 +1,7 @@
 """The PMO-Dock validation / test split — the one thing no experiment may get wrong.
 
 Source: the PMO-Dock paper, arXiv:2610.19011. The split is drawn in its Figure 1 and
-enumerated by the columns of its test leaderboard (Figure 2,
+enumerated by the columns of its test leaderboard (Figure 3,
 ``evaluation_performance_table.png``), which name all fourteen test tasks explicitly:
 
     Hit braf | Hit jak2
@@ -25,10 +25,10 @@ and selection is explicitly a *mean over validation tasks*, not over one task:
      mean is selected. That configuration is then used for every test task in the
      category. Test scores are not used in the selection."
 
-Nothing in this repo encoded any of that. `reports/2026-10-30-reinvent4-integration/
-04-experiment-plan.md` planned its "Phase 2 headline runs" as hit over **five** proteins
-x 10 seeds, which would have evaluated on three validation tasks and reported them as
-test numbers. That is the mistake this module exists to make impossible.
+Nothing in this repo encoded any of that. An early plan for this work would have run
+its headline hit experiments over all **five** proteins x 10 seeds, which evaluates on
+three validation tasks and reports them as test numbers. That is the mistake this module
+exists to make impossible.
 """
 
 from __future__ import annotations

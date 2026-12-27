@@ -92,7 +92,7 @@ def _aggregate_antitarget_affinities(runs: list[list[float]], agg: str) -> list[
 # DEFAULT IS `obabel`, deliberately. Every number this benchmark has ever produced -- in
 # saturn/, genmol/, genetic_gfn/, genetic_chemllama/ and reinvent4/ -- came through Open
 # Babel geometry. Switching the default would silently rebase all of them at once, so it
-# is an explicit opt-in. See reports/2026-12-05-oracle-determinism/.
+# is an explicit opt-in.
 DEFAULT_GEN3D_BACKEND = "obabel"
 _VALID_GEN3D_BACKENDS = frozenset({"obabel", "rdkit"})
 

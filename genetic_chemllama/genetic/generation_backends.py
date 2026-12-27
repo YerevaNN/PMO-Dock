@@ -20,7 +20,7 @@ Ported from the ``Even-More-PMO`` ``genetic_chemalactica`` implementation,
 where the design was validated against HF generation on 400 identical prompts
 (validity 0.9900 -> 0.9725, uniqueness 0.8232 -> 0.8355, QED and SA
 indistinguishable at KS p=0.85) and measured at 3.0-5.1x end-to-end wall time
-including server startup. See ``reports/`` for this repo's own verification.
+including server startup.
 
 Parity notes:
 
