@@ -6,7 +6,7 @@ reaches it only through ``inception``'s experience-replay memory. REINVENT4 toke
 The ``.reinvent`` prior has a 34-token vocabulary with no stereocentre tokens and no
 charged-atom tokens beyond ``[N+] [N-] [O-] [S+] [n+] [nH]``.
 
-Measured by ``reinvent4/tools/lead_vocab_feasibility.py``: 3 of the 6 lead
+Measured by a vocabulary-feasibility probe over the prior: 3 of the 6 lead
 validation leads and 7 of the 9 held-out test leads tokenize as they stand. The rest
 would crash the run outright. That is why the first RNN pilot covered only three
 validation tasks -- not by design, but because the other three could not start.
