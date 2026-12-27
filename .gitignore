@@ -92,15 +92,22 @@ reinvent4/priors/
 
 /reinvent4/paper/
 
-# reports/, .claude/ and CLAUDE.md are tracked as of 2026-12-04. They were previously
-# ignored to keep the repo code-only; they are in git now because they are needed to
-# continue experiments on a second machine, and because the lab notebook is only useful
-# where the code is.
+# Everything above this line is shared with the `reinvent4` working branch. There the
+# lab notebook, the cluster launchers, the agent tooling and the tests ARE tracked, and
+# the re-inclusion rules above are what stops the broad `*rerun*`, `*plot*` and `*.slurm`
+# rules from swallowing them. None of that is published here, so the block below excludes
+# it all again and wins: git will not re-include a file whose parent directory is
+# excluded. Those rules are kept rather than deleted so that the two branches share one
+# base, and a merge between them cannot quietly drop a rule the working branch needs.
+#
+# One of them does still apply here: `!reinvent4/lead/rerun_truncated_cells.tsv`, because
+# nothing below excludes its directory. That file is not published, so it re-includes
+# nothing in practice.
 
 # ---------------------------------------------------------------------------
 # Local-only: this is a research checkout as well as the published benchmark.
 # The lab notebook, the cluster launchers, the agent tooling and the frozen
-# # machine profile are specific to the machines we run on, and none of them is
+# machine profile are specific to the machines we run on, and none of them is
 # part of the benchmark a reader of the paper needs. They stay tracked
 # on the `reinvent4` working branch and are excluded from `main`.
 # ---------------------------------------------------------------------------
