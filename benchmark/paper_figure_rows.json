@@ -5,7 +5,7 @@
     "verified": "Each method's three category averages were recomputed from that method's per-task cells and agreed with the printed average to the last digit shown, for all 4 methods x 3 figures x 3 categories = 36 averages. That is a checksum on the transcription, not on the paper.",
     "not_transcribed": "The paper prints a bracketed interval under every cell. Those are omitted here: they are the smallest text in the figure and a misread one would be worse than an absent one.",
     "units": "Hit is a fraction of the oracle-call budget. Lead and spec are kcal/mol.",
-    "caution": "These are OTHER PEOPLE'S numbers, produced on their hardware with their docking setup. reports/2026-12-05-oracle-determinism/ records that this project's own oracle does not reproduce at a fixed seed, and reports/MACHINES.md records that docking scores are not comparable across Open Babel versions. Rank order is the safe reading; a gap of a few hundredths is not."
+    "caution": "These are OTHER PEOPLE'S numbers, produced on their hardware with their docking setup. This project's own oracle does not reproduce at a fixed seed, and docking scores are not comparable across Open Babel versions. Rank order is the safe reading; a gap of a few hundredths is not."
   },
   "columns": {
     "figure2": ["Hit 5ht1b", "Hit fa7", "Hit parp1", "Lead 5ht1b seed0", "Lead 5ht1b seed1", "Lead fa7 seed0", "Lead fa7 seed1", "Lead parp1 seed0", "Lead parp1 seed1", "Spec 6nzp 5ut5", "Spec 6nzp 7uyt", "Hit Avg", "Lead Avg", "Spec Avg"],

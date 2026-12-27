@@ -60,8 +60,8 @@ notebooks
 *.slurm
 
 results/*
-# REINVENT4 checkout, priors and conda env live under /mnt/weka/$USER (see
-# reinvent4/env/setup.sh); these paths only appear if someone sets them locally.
+# REINVENT4's checkout, priors and conda env live outside the repo, under $SCRATCH_ROOT
+# (see reinvent4/env/setup.sh); these paths only appear if someone sets them locally.
 reinvent4/src/
 reinvent4/priors/
 
@@ -95,7 +95,7 @@ reinvent4/priors/
 # reports/, .claude/ and CLAUDE.md are tracked as of 2026-12-04. They were previously
 # ignored to keep the repo code-only; they are in git now because they are needed to
 # continue experiments on a second machine, and because the lab notebook is only useful
-# where the code is. See reports/MACHINES.md for what is machine-specific in them.
+# where the code is.
 
 # ---------------------------------------------------------------------------
 # Local-only: this is a research checkout as well as the published benchmark.

@@ -52,7 +52,7 @@ Then, for every run (the `slurm/*.slurm` scripts do this for you):
 
 ```bash
 export PROJECT_ROOT=$HOME/projects/PMO-Dock
-export SCRATCH_ROOT=/nfs/dgx/raid/chem/$USER   # arubani; see reports/MACHINES.md
+export SCRATCH_ROOT=/path/to/a/filesystem/with/room   # ~10 GB: checkout, priors, env
 export PYTHONPATH=$PROJECT_ROOT:$PROJECT_ROOT/reinvent4/plugins:$PYTHONPATH
 export REINVENT_PRIOR_BASE=$SCRATCH_ROOT/large-assets/reinvent4/src/priors
 export OUT_DIR=$SCRATCH_ROOT/results

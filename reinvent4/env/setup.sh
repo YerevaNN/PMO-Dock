@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
 # Set up the reinvent4 environment and fetch the priors.
 #
-# Run this through SLURM, not in your shell:
-#     sbatch reinvent4/slurm/setup.slurm
-# On arubani there is no separate login node -- `dgx` is both -- and no cgroup memory
-# cap, so this will not OOM; it goes through SLURM because `dgx` is shared.
+# Set SCRATCH_ROOT to a filesystem with room for about 10 GB; everything large goes
+# under it. On a shared cluster, run this through the scheduler rather than on a login
+# node -- the conda solve and the torch download are not small.
 #
-# Everything large lives under $SCRATCH_ROOT (/nfs/dgx/raid/chem/$USER on arubani;
-# $HOME there is 98% full and /mnt/weka/$USER is not creatable by this account):
 #   checkout + priors  ->  $SCRATCH_ROOT/large-assets/reinvent4/src   (~1.5 GB)
 #   conda env          ->  $SCRATCH_ROOT/envs/reinvent4               (~8 GB with torch)
 #
@@ -18,13 +15,19 @@
 #      benchmark package. HEAD pins torch==2.12.0, numpy>=2 and pandas>=3.
 #
 # Docking runs through the HTTP oracle service, so OpenBabel and QuickVina are NOT
-# installed here -- they stay in the oracle env behind start_oracle.sh
-# ($HOME/miniforge3/envs/genmol on arubani).
+# installed here -- they stay in the oracle env behind start_oracle.sh.
 set -euo pipefail
 
 REINVENT_TAG="${REINVENT_TAG:-v4.5.11}"
 PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-SCRATCH_ROOT="${SCRATCH_ROOT:-${WEKA_ROOT:-/nfs/dgx/raid/chem/$USER}}"
+# No default: only you know which filesystem here has room for ~10 GB, and guessing
+# one writes a conda env somewhere surprising. Set SCRATCH_ROOT, or set both paths.
+SCRATCH_ROOT="${SCRATCH_ROOT:-}"
+if [ -z "$SCRATCH_ROOT" ] && { [ -z "${REINVENT4_SRC:-}" ] || [ -z "${REINVENT4_ENV:-}" ]; }; then
+  echo "setup.sh: set SCRATCH_ROOT to a filesystem with ~10 GB free (checkout ~1.5 GB," >&2
+  echo "          conda env ~8 GB), or set REINVENT4_SRC and REINVENT4_ENV yourself." >&2
+  exit 2
+fi
 SRC_DIR="${REINVENT4_SRC:-$SCRATCH_ROOT/large-assets/reinvent4/src}"
 ENV_PREFIX="${REINVENT4_ENV:-$SCRATCH_ROOT/envs/reinvent4}"
 # The checkout already holds the priors; no copy, no symlink farm.

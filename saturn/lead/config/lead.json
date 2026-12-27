@@ -1,8 +1,8 @@
 {
   "logging": {
     "logging_frequency": 10000,
-    "logging_path": "/auto/home/gor/projects/Even-More-PMO/saturn/experimental_reproduction/part_3/log.log",
-    "model_checkpoints_dir": "/auto/home/gor/projects/Even-More-PMO/saturn/experimental_reproduction/part_3"
+    "logging_path": "results/saturn/results.log",
+    "model_checkpoints_dir": "results/saturn"
   },
   "oracle": {
     "budget": 3000,
